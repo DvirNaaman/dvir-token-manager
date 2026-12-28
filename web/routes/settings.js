@@ -1,5 +1,18 @@
 import { api, state, $ } from '/web/app.js';
 
+const usd = n => '$' + n.toFixed(3).replace(/0$/, '');
+
+function rateRows(models) {
+  return Object.entries(models).flatMap(([name, v]) => [
+    [name, '', v],
+    ...(v.long_prompt ? [[name, 'פרומפט ארוך', v.long_prompt]] : []),
+    ...(v.fast ? [[name, 'מצב מהיר', v.fast]] : []),
+  ].map(([n, note, r]) => `
+    <tr><td><span class="badge ${v.tier}" dir="ltr">${n}</span>${note ? ` <span class="muted" style="font-size:11px">${note}</span>` : ''}</td>
+      ${['input', 'output', 'cache_read', 'cache_create_5m', 'cache_create_1h'].map(k => `<td class="num">${usd(r[k])}</td>`).join('')}
+    </tr>`)).join('');
+}
+
 export default async function (root) {
   const cur = await api('/api/plan');
   const plans = Object.entries(cur.pricing.plans);
@@ -19,21 +32,14 @@ export default async function (root) {
       <hr class="divider">
 
       <h3>טבלת תמחור</h3>
-      <p class="muted" style="margin:0 0 12px">לעריכת תעריפים ניתן לערוך את <code>pricing.json</code> בתיקיית הפרויקט. רענון הדף לאחר העריכה.</p>
+      <p class="muted" style="margin:0 0 12px">לעריכת תעריפים ניתן לערוך את <code>pricing.json</code> בתיקיית הפרויקט. לאחר העריכה יש להפעיל מחדש את הכלי.</p>
       <table>
         <thead><tr><th>מודל</th><th class="num">קלט</th><th class="num">פלט</th><th class="num">קריאת זיכרון</th><th class="num">זיכרון 5 דקות</th><th class="num">זיכרון שעה</th></tr></thead>
         <tbody>
-          ${Object.entries(cur.pricing.models).map(([k,v]) => `
-            <tr><td><span class="badge ${v.tier}">${k}</span></td>
-              <td class="num">$${v.input.toFixed(2)}</td>
-              <td class="num">$${v.output.toFixed(2)}</td>
-              <td class="num">$${v.cache_read.toFixed(2)}</td>
-              <td class="num">$${v.cache_create_5m.toFixed(2)}</td>
-              <td class="num">$${v.cache_create_1h.toFixed(2)}</td>
-            </tr>`).join('')}
+          ${rateRows(cur.pricing.models)}
         </tbody>
       </table>
-      <p class="muted" style="margin-top:8px;font-size:11px">תעריפים למיליון טוקנים, בדולר אמריקאי.</p>
+      <p class="muted" style="margin-top:8px;font-size:11px">תעריפים למיליון טוקנים, בדולר אמריקאי. נבדקו מול המחירון הרשמי בתאריך ${cur.pricing.verified}. "פרומפט ארוך" הוא פרומפט מעל ${cur.pricing.long_prompt_threshold.toLocaleString()} טוקנים. מודל שאינו בטבלה מחושב כהערכה לפי המשפחה שלו.</p>
 
       <hr class="divider">
 

@@ -1,6 +1,6 @@
 """Scanner must dedupe streaming-snapshot records that share a message.id.
 
-Claude Code writes the same API response 2–3 times while streaming, each as its
+Claude Code writes the same API response 2-3 times while streaming, each as its
 own JSONL line with a distinct top-level `uuid` but identical `message.id`.
 Only the final snapshot matches the actual billing. Summing all snapshots
 over-counts input/output/cache tokens.
@@ -80,7 +80,7 @@ class StreamingDedupTests(unittest.TestCase):
 
         self.assertEqual(len(rows), 1, "streaming duplicates must collapse to one row")
         row = rows[0]
-        # Final snapshot wins — output_tokens = 303, not the sum (357) nor a partial (27).
+        # Final snapshot wins - output_tokens = 303, not the sum (357) nor a partial (27).
         self.assertEqual(row["output_tokens"], 303)
         self.assertEqual(row["input_tokens"], 100)
         self.assertEqual(row["cache_read_tokens"], 500)
@@ -89,7 +89,7 @@ class StreamingDedupTests(unittest.TestCase):
         self.assertEqual(row["uuid"], "r3")
 
     def test_incremental_scan_final_replaces_partial(self):
-        """Partials written first, final appended later — scan twice, final wins."""
+        """Partials written first, final appended later - scan twice, final wins."""
         user = {
             "type": "user", "uuid": "u1", "sessionId": "s1",
             "timestamp": "2026-04-10T00:00:00Z", "isSidechain": False,

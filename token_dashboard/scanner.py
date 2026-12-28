@@ -12,20 +12,20 @@ from .db import connect
 INSERT_MSG = """
 INSERT OR REPLACE INTO messages (
   uuid, parent_uuid, session_id, project_slug, cwd, git_branch, cc_version, entrypoint,
-  type, is_sidechain, agent_id, timestamp, model, stop_reason, prompt_id, message_id,
+  type, is_sidechain, agent_id, timestamp, model, stop_reason, prompt_id, message_id, speed,
   input_tokens, output_tokens, cache_read_tokens, cache_create_5m_tokens, cache_create_1h_tokens,
   prompt_text, prompt_chars, tool_calls_json
 ) VALUES (
   :uuid, :parent_uuid, :session_id, :project_slug, :cwd, :git_branch, :cc_version, :entrypoint,
-  :type, :is_sidechain, :agent_id, :timestamp, :model, :stop_reason, :prompt_id, :message_id,
+  :type, :is_sidechain, :agent_id, :timestamp, :model, :stop_reason, :prompt_id, :message_id, :speed,
   :input_tokens, :output_tokens, :cache_read_tokens, :cache_create_5m_tokens, :cache_create_1h_tokens,
   :prompt_text, :prompt_chars, :tool_calls_json
 )
 """
 
 INSERT_TOOL = """
-INSERT INTO tool_calls (message_uuid, session_id, project_slug, tool_name, target, result_tokens, is_error, timestamp)
-VALUES (:message_uuid, :session_id, :project_slug, :tool_name, :target, :result_tokens, :is_error, :timestamp)
+INSERT INTO tool_calls (message_uuid, tool_use_id, session_id, project_slug, tool_name, target, result_tokens, is_error, timestamp)
+VALUES (:message_uuid, :tool_use_id, :session_id, :project_slug, :tool_name, :target, :result_tokens, :is_error, :timestamp)
 """
 
 
@@ -89,6 +89,7 @@ def _extract_tools(rec: dict) -> List[dict]:
         target = _target(name, block.get("input") or {})
         out.append({
             "tool_name":     name,
+            "tool_use_id":   block.get("id"),
             "target":        target,
             "result_tokens": None,
             "is_error":      0,
@@ -114,6 +115,7 @@ def _extract_results(rec: dict) -> List[dict]:
             chars = 0
         out.append({
             "tool_name":     "_tool_result",
+            "tool_use_id":   None,
             "target":        block.get("tool_use_id"),
             "result_tokens": chars // 4,
             "is_error":      1 if block.get("is_error") else 0,
@@ -143,6 +145,7 @@ def parse_record(rec: dict, project_slug: str) -> Tuple[dict, List[dict]]:
         "stop_reason":  msg_obj.get("stop_reason"),
         "prompt_id":    rec.get("promptId"),
         "message_id":   msg_obj.get("id"),
+        "speed":        (msg_obj.get("usage") or {}).get("speed"),
         "prompt_text":  text,
         "prompt_chars": chars,
         "tool_calls_json": None,
@@ -166,28 +169,46 @@ def _project_slug(file_path: Path, projects_root: Path) -> str:
     return rel.parts[0]
 
 
-def _evict_prior_snapshots(conn, session_id: str, message_id: str, keep_uuid: str) -> None:
-    """Remove older streaming snapshots for the same (session_id, message_id).
+def _absorb_prior_lines(conn, msg: dict, tlist: List[dict]) -> None:
+    """Fold earlier lines of the same assistant message into ``msg``.
 
-    Claude Code writes 2–3 JSONL lines per assistant response (partial → final)
-    with identical message.id but distinct top-level uuids. Only the final
-    tally matches billing, so earlier snapshots must be replaced, not summed.
+    Claude Code writes one response as several JSONL lines sharing a message.id.
+    Each repeats the full usage, so only one may be counted, but each carries a
+    different content block. The newest line therefore replaces the older rows
+    and takes over their tool calls and their link to the prompt.
     """
-    old = [r[0] for r in conn.execute(
-        "SELECT uuid FROM messages WHERE session_id=? AND message_id=? AND uuid!=?",
-        (session_id, message_id, keep_uuid),
-    )]
-    if not old:
+    prior = conn.execute(
+        "SELECT uuid, parent_uuid FROM messages WHERE session_id=? AND message_id=? AND uuid!=?",
+        (msg["session_id"], msg["message_id"], msg["uuid"]),
+    ).fetchall()
+    if not prior:
         return
-    placeholders = ",".join("?" * len(old))
-    conn.execute(f"DELETE FROM tool_calls WHERE message_uuid IN ({placeholders})", old)
-    conn.execute(f"DELETE FROM messages WHERE uuid IN ({placeholders})", old)
+    parents = {r[0]: r[1] for r in prior}
+    if msg["parent_uuid"] in parents:
+        msg["parent_uuid"] = parents[msg["parent_uuid"]]
+    current = {t["tool_use_id"] for t in tlist}
+    for old in parents:
+        # Rows without an id predate 1.1.0 and are replayed from this same file.
+        # Rows repeated by this line are about to be inserted again.
+        for row_id, use_id in conn.execute(
+            "SELECT id, tool_use_id FROM tool_calls WHERE message_uuid=?", (old,)
+        ).fetchall():
+            if use_id is None or use_id in current:
+                conn.execute("DELETE FROM tool_calls WHERE id=?", (row_id,))
+            else:
+                conn.execute("UPDATE tool_calls SET message_uuid=? WHERE id=?", (msg["uuid"], row_id))
+        conn.execute("DELETE FROM messages WHERE uuid=?", (old,))
+    calls = [{"name": r[0], "target": r[1]} for r in conn.execute(
+        "SELECT tool_name, target FROM tool_calls WHERE message_uuid=? ORDER BY id", (msg["uuid"],)
+    )]
+    calls += [{"name": t["tool_name"], "target": t["target"]} for t in tlist]
+    msg["tool_calls_json"] = json.dumps(calls) if calls else None
 
 
 def scan_file(path: Path, project_slug: str, conn, start_byte: int = 0) -> dict:
     """Ingest new lines from a JSONL file starting at ``start_byte``.
 
-    Returns message/tool counts plus ``end_offset`` — the byte offset just
+    Returns message/tool counts plus ``end_offset`` - the byte offset just
     past the last fully-parsed line. Callers persist ``end_offset`` as the
     file's high-water mark so a line partially flushed at EOF gets re-read
     once it completes.
@@ -202,11 +223,16 @@ def scan_file(path: Path, project_slug: str, conn, start_byte: int = 0) -> dict:
             if not raw:
                 break  # EOF
             if not raw.endswith(b"\n"):
-                # Partial line — Claude Code is mid-flush. Leave the
+                # Partial line - Claude Code is mid-flush. Leave the
                 # high-water mark behind the line start so we re-read it
                 # once the write completes.
                 break
             line_end = fb.tell()
+            # Transcripts also hold very large records this tool never uses.
+            # They have no uuid, so skip them before paying for the JSON parse.
+            if b'"uuid"' not in raw:
+                end_offset = line_end
+                continue
             try:
                 line = raw.decode("utf-8", errors="replace").strip()
             except Exception:
@@ -227,13 +253,14 @@ def scan_file(path: Path, project_slug: str, conn, start_byte: int = 0) -> dict:
             if not msg["session_id"] or not msg["timestamp"]:
                 end_offset = line_end
                 continue
-            if msg["message_id"]:
-                _evict_prior_snapshots(conn, msg["session_id"], msg["message_id"], msg["uuid"])
-            conn.execute(INSERT_MSG, msg)
             # tool_calls has no natural unique key; clear any prior rows for
             # this uuid so full rescans stay idempotent instead of
-            # duplicating rows.
+            # duplicating rows. Must run before _absorb_prior_lines, which
+            # moves the earlier lines' rows onto this uuid.
             conn.execute("DELETE FROM tool_calls WHERE message_uuid=?", (msg["uuid"],))
+            if msg["message_id"]:
+                _absorb_prior_lines(conn, msg, tlist)
+            conn.execute(INSERT_MSG, msg)
             for t in tlist:
                 conn.execute(INSERT_TOOL, t)
                 tools += 1

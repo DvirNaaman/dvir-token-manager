@@ -4,7 +4,7 @@ When Claude Code writes the same `.jsonl` in place (log compaction, crash
 recovery, or simply a touched mtime with the same content), the scanner
 falls through to a full rescan from offset 0. Messages use INSERT OR REPLACE
 on uuid so those rows stay correct, but tool_calls has no unique key and
-INSERTs blindly — so every rescan inflates tool counts.
+INSERTs blindly - so every rescan inflates tool counts.
 """
 import json
 import os
@@ -71,7 +71,7 @@ class RescanIdempotencyTests(unittest.TestCase):
 
     def test_partial_line_at_eof_is_not_skipped_on_next_scan(self):
         """A record mid-flush (no trailing newline yet) must be picked up
-        on the next scan once the line completes — we cannot advance the
+        on the next scan once the line completes - we cannot advance the
         byte offset past a line we haven't successfully parsed."""
         path = self._jsonl_path()
 
@@ -127,7 +127,7 @@ class RescanIdempotencyTests(unittest.TestCase):
         scan_dir(self.proj_root, self.db)
         self.assertEqual(self._count_tools(), 1, "first scan inserts one tool_call")
 
-        # Force mtime to move forward without changing content — triggers a
+        # Force mtime to move forward without changing content - triggers a
         # full rescan from offset 0 (the scan_dir "else" branch).
         future = time.time() + 10
         os.utime(self._jsonl_path(), (future, future))
@@ -135,7 +135,7 @@ class RescanIdempotencyTests(unittest.TestCase):
         scan_dir(self.proj_root, self.db)
         self.assertEqual(
             self._count_tools(), 1,
-            "rescan must not duplicate tool_calls — INSERT needs to clear per-message first",
+            "rescan must not duplicate tool_calls - INSERT needs to clear per-message first",
         )
 
 

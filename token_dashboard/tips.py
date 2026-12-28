@@ -1,4 +1,4 @@
-"""Rule-based tips engine — produces actionable suggestions from SQLite."""
+"""Rule-based tips engine - produces actionable suggestions from SQLite."""
 from __future__ import annotations
 
 import time
@@ -68,7 +68,7 @@ def cache_discipline_tips(db_path, today_iso: Optional[str] = None) -> List[dict
                     "key": key,
                     "category": "cache",
                     "title": f"שיעור פגיעות בזיכרון נמוך בפרויקט {row['project_slug']}",
-                    "body": f"שיעור הפגיעות בזיכרון עומד על {hit*100:.0f}% ב-7 הימים האחרונים. סשנים שמאתחלים את ההקשר תכופות בונים את הזיכרון מחדש בכל פעם. כדאי לשמור על סשנים ארוכים יותר או למעט באיפוסי הקשר.",
+                    "body": f"שיעור הפגיעות בזיכרון עומד על {hit*100:.0f}% ב-7 הימים האחרונים. שיחות שמאתחלות את ההקשר תכופות בונים את הזיכרון מחדש בכל פעם. כדאי לשמור על שיחות ארוכות יותר או למעט באיפוסי הקשר.",
                     "scope": row["project_slug"],
                 })
     return out
@@ -92,7 +92,7 @@ def repeated_target_tips(db_path, today_iso: Optional[str] = None) -> List[dict]
             out.append({
                 "key": key, "category": "repeat-file",
                 "title": f"הקובץ {row['target']} נקרא {row['n']} פעמים",
-                "body": f"הקובץ נפתח {row['n']} פעמים על פני {row['sessions']} סשנים ב-7 הימים האחרונים. סיכום הקובץ ב-CLAUDE.md או קריאה אחת לסשן ימנעו את הקריאות החוזרות.",
+                "body": f"הקובץ נפתח {row['n']} פעמים על פני {row['sessions']} שיחות ב-7 הימים האחרונים. סיכום הקובץ ב-CLAUDE.md או קריאה אחת לשיחה ימנעו את הקריאות החוזרות.",
                 "scope": row["target"],
             })
         for row in c.execute("""
@@ -150,8 +150,8 @@ def right_size_tips(db_path, today_iso: Optional[str] = None, pricing: Optional[
         return []
     return [{
         "key": key, "category": "right-size",
-        "title": f"{row['n']} סשנים קצרים של Opus היו יכולים לרוץ ב-Sonnet",
-        "body": f"סשני Opus עם פחות מ-500 טוקני פלט עלו כ-${api_opus:.2f} ב-7 הימים האחרונים. ב-Sonnet הם היו עולים כ-${api_sonnet:.2f} (חיסכון פוטנציאלי כ-${savings:.2f}).",
+        "title": f"{row['n']} תגובות קצרות של Opus היו יכולות לרוץ ב-Sonnet",
+        "body": f"תגובות Opus עם פחות מ-500 טוקני פלט עלו כ-${api_opus:.2f} ב-7 הימים האחרונים. ב-Sonnet הם היו עולים כ-${api_sonnet:.2f} (חיסכון פוטנציאלי כ-${savings:.2f}).",
         "scope": "opus-short-turns-7d",
     }]
 

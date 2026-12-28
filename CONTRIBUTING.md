@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for considering a contribution! This is a small, stdlib-only Python project — easy to run, easy to change.
+Thanks for considering a contribution! This is a small, stdlib-only Python project - easy to run, easy to change.
 
 ## Running the tests
 
@@ -22,7 +22,7 @@ Open http://127.0.0.1:8080 in your browser. The server re-scans every 30 seconds
 
 ## Code style
 
-- **Stdlib only.** No `pip install`. If you think a feature genuinely needs a third-party dependency, open an issue first to discuss — we weigh "is this worth the install friction" heavily.
+- **Stdlib only.** No `pip install`. If you think a feature genuinely needs a third-party dependency, open an issue first to discuss - we weigh "is this worth the install friction" heavily.
 - **SQL: parameter binding always.** Any f-string in a SQL statement interpolates only internal values (hardcoded column names, placeholder lists built from internal UUIDs). User-reachable values go through `?`.
 - **Small focused files.** If a file is creeping past ~400 lines and accreting distinct concerns, split it.
 - **Type hints where they aid readability.** Not a hard requirement, but helpful on function signatures.
@@ -35,7 +35,7 @@ Component layout: `cli.py` (entry points) → `token_dashboard/scanner.py` (JSON
 1. Fork the repo.
 2. Create a branch: `git checkout -b feat/<short-description>` or `fix/<short-description>`.
 3. Make the change. Add or update tests.
-4. Run `python3 -m unittest discover tests` — must be green.
+4. Run `python3 -m unittest discover tests` - must be green.
 5. Commit with a conventional-commit-style message: `feat: add X`, `fix: handle Y`, `docs: update Z`.
 6. Push and open a PR against `main`. Describe the user-visible change and link to any relevant issue.
 

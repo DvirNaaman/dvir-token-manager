@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Optional, Union
 
@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS messages (
   stop_reason             TEXT,
   prompt_id               TEXT,
   message_id              TEXT,
+  speed                   TEXT,
   input_tokens            INTEGER NOT NULL DEFAULT 0,
   output_tokens           INTEGER NOT NULL DEFAULT 0,
   cache_read_tokens       INTEGER NOT NULL DEFAULT 0,
@@ -54,6 +55,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_parent    ON messages(parent_uuid);
 CREATE TABLE IF NOT EXISTS tool_calls (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   message_uuid  TEXT    NOT NULL,
+  tool_use_id   TEXT,
   session_id    TEXT    NOT NULL,
   project_slug  TEXT    NOT NULL,
   tool_name     TEXT    NOT NULL,
@@ -62,6 +64,9 @@ CREATE TABLE IF NOT EXISTS tool_calls (
   is_error      INTEGER NOT NULL DEFAULT 0,
   timestamp     TEXT    NOT NULL
 );
+-- The scanner touches a message's tool rows for every line it ingests. Without
+-- this each of those is a full table scan, and a first scan takes many minutes.
+CREATE INDEX IF NOT EXISTS idx_tools_message ON tool_calls(message_uuid);
 CREATE INDEX IF NOT EXISTS idx_tools_session ON tool_calls(session_id);
 CREATE INDEX IF NOT EXISTS idx_tools_name    ON tool_calls(tool_name);
 CREATE INDEX IF NOT EXISTS idx_tools_target  ON tool_calls(target);
@@ -85,12 +90,14 @@ def default_db_path() -> Path:
 def init_db(path: Union[str, Path]) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path, timeout=5.0) as c:
+    # sqlite3's own context manager commits but never closes the handle.
+    with closing(sqlite3.connect(path, timeout=5.0)) as c:
         # WAL is persistent across connections - set it once at init.
         # Lets the SSE/scanner thread and the request threads coexist.
         c.execute("PRAGMA journal_mode = WAL")
         c.execute("PRAGMA synchronous = NORMAL")
         _migrate_add_message_id(c)
+        _migrate_add_block_columns(c)
         c.executescript(SCHEMA)
 
 
@@ -117,6 +124,27 @@ def _migrate_add_message_id(conn) -> None:
     conn.commit()
 
 
+def _migrate_add_block_columns(conn) -> None:
+    """Add messages.speed and tool_calls.tool_use_id, then replay the JSONLs.
+
+    Only the `files` bookkeeping is cleared. Claude Code deletes old transcripts
+    after a while, so for some rows this database is the only copy left; the
+    replay replaces whatever is still on disk and leaves the rest alone.
+    """
+    def cols(table):
+        return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+    changed = False
+    for table, column in (("messages", "speed"), ("tool_calls", "tool_use_id")):
+        existing = cols(table)
+        if existing and column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+            changed = True
+    if changed and cols("files"):
+        conn.execute("DELETE FROM files")
+    conn.commit()
+
+
 @contextmanager
 def connect(path: Union[str, Path]):
     # 5s busy_timeout lets readers wait briefly when the scanner thread is writing;
@@ -129,6 +157,11 @@ def connect(path: Union[str, Path]):
         yield conn
     finally:
         conn.close()
+
+
+# Claude Code also stores tool results as "user" records. Only the ones holding
+# text are something a person (or a parent agent) actually wrote.
+TURNS = "SUM(CASE WHEN type='user' AND prompt_text IS NOT NULL THEN 1 ELSE 0 END)"
 
 
 def _range_clause(since, until, col: str = "timestamp"):
@@ -215,7 +248,7 @@ def overview_totals(db_path, since=None, until=None) -> dict:
     rng, args = _range_clause(since, until)
     sql = f"""
       SELECT COUNT(DISTINCT session_id) AS sessions,
-             SUM(CASE WHEN type='user' THEN 1 ELSE 0 END) AS turns,
+             {TURNS} AS turns,
              COALESCE(SUM(input_tokens),0)            AS input_tokens,
              COALESCE(SUM(output_tokens),0)           AS output_tokens,
              COALESCE(SUM(cache_read_tokens),0)       AS cache_read_tokens,
@@ -230,6 +263,9 @@ def overview_totals(db_path, since=None, until=None) -> dict:
 def expensive_prompts(db_path, limit: int = 50, sort: str = "tokens", since=None, until=None) -> list:
     """User prompt joined with the immediately-following assistant turn's tokens.
 
+    Claude Code may write attachment or system records between a prompt and its
+    answer, so the join walks through those instead of expecting a direct child.
+
     sort="tokens" (default) → largest billable first.
     sort="recent"           → newest first.
 
@@ -240,15 +276,24 @@ def expensive_prompts(db_path, limit: int = 50, sort: str = "tokens", since=None
     order = "u.timestamp DESC" if sort == "recent" else "billable_tokens DESC"
     rng, rng_args = _range_clause(since, until, "u.timestamp")
     sql = f"""
+      WITH RECURSIVE reach(prompt, node) AS (
+        SELECT u.uuid, u.uuid FROM messages u
+         WHERE u.type='user' AND u.prompt_text IS NOT NULL {rng}
+        UNION
+        SELECT r.prompt, m.uuid FROM reach r
+          JOIN messages m ON m.parent_uuid = r.node AND m.type NOT IN ('user', 'assistant')
+      )
       SELECT u.uuid AS user_uuid, u.session_id, u.project_slug, u.timestamp,
              u.prompt_text, u.prompt_chars,
-             a.uuid AS assistant_uuid, a.model,
+             a.uuid AS assistant_uuid, a.model, a.speed,
              COALESCE(a.input_tokens,0)+COALESCE(a.output_tokens,0)
                +COALESCE(a.cache_create_5m_tokens,0)+COALESCE(a.cache_create_1h_tokens,0) AS billable_tokens,
-             COALESCE(a.cache_read_tokens,0) AS cache_read_tokens
-        FROM messages u
-        JOIN messages a ON a.parent_uuid = u.uuid AND a.type='assistant'
-       WHERE u.type='user' AND u.prompt_text IS NOT NULL {rng}
+             COALESCE(a.cache_read_tokens,0) AS cache_read_tokens,
+             a.input_tokens+a.cache_read_tokens
+               +a.cache_create_5m_tokens+a.cache_create_1h_tokens AS prompt_tokens
+        FROM reach r
+        JOIN messages u ON u.uuid = r.prompt
+        JOIN messages a ON a.parent_uuid = r.node AND a.type='assistant'
        ORDER BY {order}
        LIMIT ?
     """
@@ -261,7 +306,7 @@ def project_summary(db_path, since=None, until=None) -> list:
     sql = f"""
       SELECT project_slug,
              COUNT(DISTINCT session_id) AS sessions,
-             SUM(CASE WHEN type='user' THEN 1 ELSE 0 END) AS turns,
+             {TURNS} AS turns,
              COALESCE(SUM(input_tokens), 0)  AS input_tokens,
              COALESCE(SUM(output_tokens), 0) AS output_tokens,
              SUM(input_tokens)+SUM(output_tokens)
@@ -300,7 +345,7 @@ def recent_sessions(db_path, limit: int = 20, since=None, until=None) -> list:
     sql = f"""
       SELECT session_id, project_slug,
              MIN(timestamp) AS started, MAX(timestamp) AS ended,
-             SUM(CASE WHEN type='user' THEN 1 ELSE 0 END) AS turns,
+             {TURNS} AS turns,
              SUM(input_tokens)+SUM(output_tokens) AS tokens
         FROM messages m
        WHERE 1=1 {rng}
@@ -358,7 +403,7 @@ def skill_breakdown(db_path, since=None, until=None) -> list:
 
     Token attribution per skill is not included: in Claude Code, a Skill's
     content is loaded via a system-reminder on the next turn, not as the
-    tool_result body — so `result_tokens` on _tool_result rows reflects the
+    tool_result body - so `result_tokens` on _tool_result rows reflects the
     activation ack (tiny), not the skill definition (which is what actually
     fills context). A future schema change (storing tool_use_id on the
     invocation row) could enable precise attribution; for now we only expose
@@ -397,3 +442,28 @@ def model_breakdown(db_path, since=None, until=None) -> list:
     """
     with connect(db_path) as c:
         return [dict(r) for r in c.execute(sql, args)]
+
+
+def model_buckets(db_path, threshold: int, since=None, until=None) -> list:
+    """Token totals split by everything that changes the rate.
+
+    Whether a prompt is "long" is a property of one message, so it has to be
+    decided here, before the sums: a model's total says nothing about it.
+    """
+    rng, args = _range_clause(since, until)
+    sql = f"""
+      SELECT COALESCE(model, 'unknown') AS model, speed,
+             (input_tokens + cache_read_tokens + cache_create_5m_tokens
+               + cache_create_1h_tokens) > ? AS long_prompt,
+             COUNT(*) AS turns,
+             SUM(input_tokens)           AS input_tokens,
+             SUM(output_tokens)          AS output_tokens,
+             SUM(cache_read_tokens)      AS cache_read_tokens,
+             SUM(cache_create_5m_tokens) AS cache_create_5m_tokens,
+             SUM(cache_create_1h_tokens) AS cache_create_1h_tokens
+        FROM messages
+       WHERE type = 'assistant' {rng}
+       GROUP BY 1, 2, 3
+    """
+    with connect(db_path) as c:
+        return [dict(r) for r in c.execute(sql, (threshold, *args))]

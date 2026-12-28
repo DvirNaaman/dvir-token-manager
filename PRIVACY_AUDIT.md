@@ -1,6 +1,6 @@
-# Privacy Audit — Dvir Token Manager
+# Privacy Audit - Dvir Token Manager
 
-Date: 2026-04-29
+Date: 2026-04-29, re-checked 2026-12-28 for 1.1.0
 Method: static grep across the repo for outbound network indicators.
 
 ## Result: clean

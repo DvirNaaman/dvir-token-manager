@@ -171,6 +171,7 @@ td.mono { font-family: var(--mono); color: var(--muted); direction: ltr; text-al
   direction: ltr;
 }
 .badge.opus    { color: #6B3F00; border-color: rgba(196,132,26,0.35); background: rgba(245,166,35,0.10); }
+.badge.fable   { color: #5B2A86; border-color: rgba(123,63,176,0.35); background: rgba(123,63,176,0.08); }
 .badge.sonnet  { color: var(--c-navy);  border-color: rgba(26,43,74,0.20);  background: rgba(26,43,74,0.05); }
 .badge.haiku   { color: #1A6B4C; border-color: rgba(63,182,139,0.35); background: rgba(63,182,139,0.10); }
 

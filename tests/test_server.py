@@ -9,7 +9,7 @@ import unittest
 import urllib.error
 import urllib.request
 
-from token_dashboard.db import init_db
+from token_dashboard.db import connect, init_db
 from token_dashboard.server import build_handler
 
 
@@ -51,6 +51,17 @@ class ServerTests(unittest.TestCase):
         body = json.loads(self._get("/api/overview"))
         self.assertIn("sessions", body)
         self.assertEqual(body["sessions"], 1)
+
+    def test_overview_flags_only_models_missing_from_the_price_list(self):
+        with connect(self.db) as c:
+            for uuid, model, tok in (("x1", "claude-opus-9", 1000), ("x2", "<synthetic>", 0)):
+                c.execute(
+                    "INSERT INTO messages (uuid, session_id, project_slug, type, timestamp, model, input_tokens)"
+                    " VALUES (?, 's9', 'p', 'assistant', '2026-12-28T00:00:00Z', ?, ?)", (uuid, model, tok))
+            c.commit()
+        body = json.loads(self._get("/api/overview?since=2026-12-28T00:00:00Z"))
+        self.assertEqual(body["estimated_models"], ["claude-opus-9"])
+        self.assertAlmostEqual(body["cost_usd"], 0.004, places=6)
 
     def test_prompts_json(self):
         body = json.loads(self._get("/api/prompts?limit=10"))

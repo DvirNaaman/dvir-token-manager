@@ -64,7 +64,7 @@ function rotationFor(n) {
 // Force LTR on the chart container. The page is dir="rtl" (Hebrew UI), but
 // ECharts computes legend / axis / label positions in pixel space assuming LTR;
 // inheriting RTL from the parent causes swatches to overlap labels and Y-axis
-// numbers to clip. We keep the Hebrew text content — only the layout box is LTR.
+// numbers to clip. We keep the Hebrew text content - only the layout box is LTR.
 function mount(el) {
   el.style.direction = 'ltr';
   const c = echarts.init(el, null, { renderer: 'svg' });

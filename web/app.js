@@ -1,4 +1,4 @@
-// app.js — router, state, fetch helpers
+// app.js - router, state, fetch helpers
 
 export const $  = (sel, root=document) => root.querySelector(sel);
 export const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
@@ -7,13 +7,14 @@ const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
 export const fmt = {
   int:   n => (n ?? 0).toLocaleString(),
   compact: n => COMPACT.format(n ?? 0),
-  usd:   n => n == null ? '—' : '$' + Number(n).toFixed(2),
-  usd4:  n => n == null ? '—' : '$' + Number(n).toFixed(4),
-  pct:   n => n == null ? '—' : (n * 100).toFixed(0) + '%',
+  usd:   n => n == null ? '-' : '$' + Number(n).toFixed(2),
+  usd4:  n => n == null ? '-' : '$' + Number(n).toFixed(4),
+  pct:   n => n == null ? '-' : (n * 100).toFixed(0) + '%',
   short: (s, n=80) => s == null ? '' : (s.length > n ? s.slice(0, n - 1) + '…' : s),
   htmlSafe: s => (s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   modelClass: m => {
     const s = (m || '').toLowerCase();
+    if (s.includes('fable') || s.includes('mythos')) return 'fable';
     if (s.includes('opus'))   return 'opus';
     if (s.includes('sonnet')) return 'sonnet';
     if (s.includes('haiku'))  return 'haiku';

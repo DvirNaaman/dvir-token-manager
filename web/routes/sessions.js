@@ -12,7 +12,7 @@ async function renderList(root) {
     <div class="card">
       <h2>שיחות</h2>
       <table>
-        <thead><tr><th>התחלה</th><th>פרויקט</th><th class="num">סשנים</th><th class="num">טוקנים</th><th>שיחה</th></tr></thead>
+        <thead><tr><th>התחלה</th><th>פרויקט</th><th class="num">פניות</th><th class="num">טוקנים</th><th>שיחה</th></tr></thead>
         <tbody>
           ${list.map(s => `
             <tr>
@@ -64,7 +64,7 @@ async function renderSession(root, id) {
     </div>
 
     <div class="card" style="margin-top:16px">
-      <h3>סשן-אחר-סשן</h3>
+      <h3>רשומה אחר רשומה</h3>
       <table>
         <thead><tr><th>שעה</th><th>סוג</th><th>מודל</th><th class="blur-sensitive">פרומפט / כלים</th><th class="num">קלט</th><th class="num">פלט</th><th class="num">זיכרון</th></tr></thead>
         <tbody>

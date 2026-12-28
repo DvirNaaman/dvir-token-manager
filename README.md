@@ -27,7 +27,7 @@ cd dvir-token-manager
 python cli.py dashboard
 ```
 
-The command starts the server at `http://127.0.0.1:8080` and opens it automatically in your browser. The server re-scans every 30 seconds and pushes live updates over SSE, so you don't need to refresh manually.
+The command starts the server at `http://127.0.0.1:8080` and opens it automatically in your browser. The server re-scans every 30 seconds and pushes live updates over SSE, so you don't need to refresh manually. The first start reads your whole history and can take a minute or so.
 
 To stop: `Ctrl+C`.
 
@@ -60,7 +60,8 @@ Pressing `Ctrl + B` anywhere in the dashboard blurs prompt text and sensitive co
 macOS / Linux:
 
 ```bash
-grep -rEi "https?://(?!127\.0\.0\.1|localhost)" --include="*.py" --include="*.js" --include="*.html" --include="*.css" .
+grep -rEi "https?://" --include="*.py" --include="*.js" --include="*.html" --include="*.css" . \
+  | cut -c1-200 | grep -vE "127\.0\.0\.1|localhost"
 ```
 
 Windows (PowerShell):
@@ -70,14 +71,14 @@ Get-ChildItem -Recurse -Include *.py,*.js,*.html,*.css |
   Select-String -Pattern 'https?://(?!127\.0\.0\.1|localhost)'
 ```
 
-The output should be empty aside from comments in ECharts LICENSE headers and the upstream attribution links listed in `PRIVACY_AUDIT.md`.
+The output should be empty aside from the local URL built in `cli.py`, comments in ECharts LICENSE headers and the upstream attribution links listed in `PRIVACY_AUDIT.md`.
 
 ## Credits and license
 
-- **Original engine:** [Nate Herk](https://github.com/nateherkai) — author of the original JSONL analyzer and dashboard code, released under the MIT license.
-- **Hebrew/RTL adaptation, UI, and branding:** [Dvir Naaman](https://github.com/DvirNaaman) — full UI rewrite, translation, Meridian palette, local Heebo font, tips engine, and iconography.
+- **Original engine:** [Nate Herk](https://github.com/nateherkai) - author of the original JSONL analyzer and dashboard code, released under the MIT license.
+- **Hebrew/RTL adaptation, UI, and branding:** [Dvir Naaman](https://github.com/DvirNaaman) - full UI rewrite, translation, Meridian palette, local Heebo font, tips engine, and iconography.
 
-The project as a whole is distributed under the MIT license (see the `LICENSE` file). You're welcome to use, modify, and distribute it — just preserve both copyright lines in the license file.
+The project as a whole is distributed under the MIT license (see the `LICENSE` file). You're welcome to use, modify, and distribute it - just preserve both copyright lines in the license file.
 
 ## Troubleshooting
 
@@ -91,24 +92,16 @@ The project as a whole is distributed under the MIT license (see the `LICENSE` f
 - Windows (PowerShell): `$env:PORT=8090; python cli.py dashboard`
 - Windows (CMD): `set PORT=8090 && python cli.py dashboard`
 
-## Refresh, 2026-08-13
+## What's new in 1.1.0
 
-The whole codebase went through a review, refresh and upgrade pass on this date. Nothing was removed and no tab changed shape; the corrections were to the numbers the dashboard reports and to how the server behaves.
+- Current list prices for Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable 5.2 and the models before them, including fast mode and Haiku 5.5's long-prompt rate.
+- Complete tool-call and prompt data for the transcript format Claude Code writes today.
+- A much faster first scan.
 
-**Costs are correct again.** `pricing.json` still held the previous generation of models at their old rates, so every Opus turn was priced at three times its real cost and nothing in the Claude 5 family resolved at all. The table now covers Claude Opus 5, Sonnet 5, Fable 5 and the 4.x line at current list rates, and model ids carrying a context-window suffix (`claude-opus-5[1m]`) or a dated snapshot suffix (`claude-haiku-4-5-20251001`) resolve to their base model instead of falling through to a coarse tier guess. The right-sizing tip reads its rates from that same file rather than from two numbers hardcoded in the tips engine, where they had silently gone stale.
+Full list: [CHANGELOG.md](CHANGELOG.md).
 
-**Multiple dashboard tabs work.** The event stream read from one shared queue, and reading from a queue removes the item, so with two tabs open each live update reached only one of them and the other quietly stopped refreshing. Every stream now has its own bounded queue.
+## Pricing
 
-**The server is harder to reach from outside.** Requests whose `Host` header is not a loopback name are rejected, which closes the DNS-rebinding path that let a page on the open web read this server through your browser. Static file serving no longer accepts a sibling directory whose name merely starts like the web root, and `HEAD` no longer writes a body.
+Rates live in `pricing.json`, together with the date they were last checked against Anthropic's list prices. The tool never goes online, so new prices arrive with a new version, or you can edit the file and restart. A model missing from the file is priced by its family (Opus, Sonnet, Haiku, Fable), and the overview marks the total as including an estimate.
 
-**The date range applies everywhere.** The prompts tab accepted `since` and `until` and then ignored them, so it always showed all time while every other tab honoured the filter.
-
-**Listings are faster.** The projects and conversations views ran one extra query per project to work out display names. That is now a single grouped read, and a missing index on `parent_uuid` was making the prompt-to-answer join a full table scan.
-
-**Hebrew CLI output survives a pipe.** On a Hebrew Windows machine, anything reading the CLI's output through a pipe decoded it with the local codepage and failed on the Hebrew bytes, losing the output entirely.
-
-The Hebrew label for the per-project turn count read "סשנים", which is the word already used for conversations one column over; it now reads "פניות". The test suite covers all of this and stands at 82 tests.
-
-## A note on Claude Opus 4.8
-
-This dashboard is built and maintained with Claude Code. When Claude Opus 4.8 was released we moved our development workflow over to it straight away and refreshed the project's tooling to match. In daily use we found 4.8 noticeably sharper at multi step reasoning and large context work than the earlier 4.x models, which made maintaining a token analytics tool like this one, with its careful data parsing and many edge cases, considerably smoother. As part of this refresh the model identifiers and defaults across our projects were updated to Opus 4.8.
+Costs are what the same usage would cost on the API. They do not include the 1.1x surcharge for US-only inference.

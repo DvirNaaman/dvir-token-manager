@@ -1,6 +1,6 @@
 """End-to-end accounting invariant: JSONL on disk → overview_totals numbers.
 
-This is the one test the suite was missing — it wires a hand-computed fixture
+This is the one test the suite was missing - it wires a hand-computed fixture
 all the way through the real ``scan_dir`` pipeline and asserts every
 token-bucket SUM matches. Previously, a scanner regression that silently
 dropped or double-counted tokens could pass CI because no test checked
@@ -70,10 +70,10 @@ class EndToEndTotalsTests(unittest.TestCase):
         records = [
             # --- Turn 1 ---
             _user("u1", "2026-04-10T00:00:00Z", "prompt 1"),
-            # Streaming partial for msg_A — must be evicted by the final.
+            # Streaming partial for msg_A - must be evicted by the final.
             _assistant("a1", "u1", "msg_A", "2026-04-10T00:00:01Z",
                        _usage(inp=100, out=10,  cr=500, c5=200, c1=0)),
-            # Final snapshot for msg_A — this one is what billing saw.
+            # Final snapshot for msg_A - this one is what billing saw.
             _assistant("a2", "u1", "msg_A", "2026-04-10T00:00:02Z",
                        _usage(inp=100, out=200, cr=500, c5=200, c1=50)),
 

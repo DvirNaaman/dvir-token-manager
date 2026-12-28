@@ -13,9 +13,11 @@ from urllib.parse import urlparse, parse_qs
 from .db import (
     overview_totals, expensive_prompts, project_summary,
     tool_token_breakdown, recent_sessions, session_turns,
-    daily_token_breakdown, model_breakdown, skill_breakdown,
+    daily_token_breakdown, model_buckets, skill_breakdown,
 )
-from .pricing import load_pricing, cost_for, get_plan, set_plan
+from .pricing import (
+    load_pricing, cost_for, costs_by_model, long_prompt_threshold, get_plan, set_plan,
+)
 from .tips import all_tips, dismiss_tip
 from .scanner import scan_dir
 from .skills import cached_catalog
@@ -24,7 +26,7 @@ from .skills import cached_catalog
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 PRICING_JSON = Path(__file__).resolve().parent.parent / "pricing.json"
 
-MAX_POST_BYTES = 1_000_000  # 1 MB — we only accept tiny JSON bodies (plan, tip key)
+MAX_POST_BYTES = 1_000_000  # 1 MB - we only accept tiny JSON bodies (plan, tip key)
 MAX_LIMIT = 1000
 
 # Per-client event queues. A single shared queue was wrong: queue.get() pops,
@@ -44,7 +46,7 @@ def publish(evt: dict) -> None:
         try:
             q.put_nowait(evt)
         except queue.Full:
-            pass  # slow reader — dropping is correct, the next scan re-reports
+            pass  # slow reader - dropping is correct, the next scan re-reports
 
 
 def _subscribe() -> "queue.Queue[dict]":
@@ -118,6 +120,10 @@ def _host_allowed(handler) -> bool:
 def build_handler(db_path: str, projects_dir: str):
     pricing = load_pricing(PRICING_JSON)
 
+    def by_model(since, until):
+        buckets = model_buckets(db_path, long_prompt_threshold(pricing), since, until)
+        return costs_by_model(buckets, pricing)
+
     class H(http.server.BaseHTTPRequestHandler):
         head_only = False
 
@@ -145,12 +151,9 @@ def build_handler(db_path: str, projects_dir: str):
                 return _serve_static(self, path[5:])
             if path == "/api/overview":
                 totals = overview_totals(db_path, since, until)
-                cost_usd = 0.0
-                for m in model_breakdown(db_path, since, until):
-                    c = cost_for(m["model"], m, pricing)
-                    if c["usd"] is not None:
-                        cost_usd += c["usd"]
-                totals["cost_usd"] = round(cost_usd, 4)
+                models = by_model(since, until)
+                totals["cost_usd"] = round(sum(m["cost_usd"] or 0 for m in models), 4)
+                totals["estimated_models"] = [m["model"] for m in models if m["cost_estimated"]]
                 return _send_json(self, totals)
             if path == "/api/prompts":
                 limit = _clamp_limit(qs.get("limit", ["50"])[0], 50)
@@ -163,7 +166,7 @@ def build_handler(db_path: str, projects_dir: str):
                         "input_tokens": 0, "output_tokens": 0,
                         "cache_read_tokens": r["cache_read_tokens"],
                         "cache_create_5m_tokens": 0, "cache_create_1h_tokens": 0,
-                    }, pricing)
+                    }, pricing, r["speed"], r["prompt_tokens"] > long_prompt_threshold(pricing))
                     r["estimated_cost_usd"] = c["usd"]
                 return _send_json(self, rows)
             if path == "/api/projects":
@@ -185,12 +188,7 @@ def build_handler(db_path: str, projects_dir: str):
                     r["tokens_per_call"] = info["tokens"] if info else None
                 return _send_json(self, rows)
             if path == "/api/by-model":
-                rows = model_breakdown(db_path, since, until)
-                for r in rows:
-                    c = cost_for(r["model"], r, pricing)
-                    r["cost_usd"] = c["usd"]
-                    r["cost_estimated"] = c["estimated"]
-                return _send_json(self, rows)
+                return _send_json(self, by_model(since, until))
             if path.startswith("/api/sessions/"):
                 sid = path.rsplit("/", 1)[1]
                 return _send_json(self, session_turns(db_path, sid))

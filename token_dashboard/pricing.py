@@ -44,8 +44,18 @@ def _tier_from_name(model: str) -> Optional[str]:
     return None
 
 
-def cost_for(model: str, usage: dict, pricing: dict) -> dict:
-    """Return {usd, estimated, breakdown}. usd=None when no tier match."""
+def long_prompt_threshold(pricing: dict) -> int:
+    return int(pricing.get("long_prompt_threshold", 100_000))
+
+
+def cost_for(model: str, usage: dict, pricing: dict, speed: Optional[str] = None,
+             long_prompt: bool = False) -> dict:
+    """Return {usd, estimated, breakdown}. usd=None when no tier match.
+
+    `speed` is the transcript's usage.speed. `long_prompt` marks a message whose
+    prompt is above `long_prompt_threshold`; it only matters for models that
+    publish a separate long-prompt rate.
+    """
     name = normalize_model(model)
     rates = pricing["models"].get(name)
     estimated = False
@@ -56,6 +66,13 @@ def cost_for(model: str, usage: dict, pricing: dict) -> dict:
             estimated = True
         else:
             return {"usd": None, "estimated": True, "breakdown": {}}
+    if long_prompt and "long_prompt" in rates:
+        rates = rates["long_prompt"]
+    if speed == "fast":
+        if "fast" in rates:
+            rates = rates["fast"]
+        else:
+            estimated = True
     bd = {
         "input":           usage["input_tokens"]            * rates["input"]           / 1_000_000,
         "output":          usage["output_tokens"]           * rates["output"]          / 1_000_000,
@@ -64,6 +81,39 @@ def cost_for(model: str, usage: dict, pricing: dict) -> dict:
         "cache_create_1h": usage["cache_create_1h_tokens"]  * rates["cache_create_1h"] / 1_000_000,
     }
     return {"usd": round(sum(bd.values()), 6), "estimated": estimated, "breakdown": bd}
+
+
+_TOKEN_FIELDS = (
+    "input_tokens", "output_tokens", "cache_read_tokens",
+    "cache_create_5m_tokens", "cache_create_1h_tokens",
+)
+
+
+def costs_by_model(buckets: list, pricing: dict) -> list:
+    """Price each (model, speed, long_prompt) bucket and merge them per model.
+
+    Rows without tokens, such as Claude Code's "<synthetic>" placeholder, have
+    nothing to price and are never reported as estimates.
+    """
+    merged: dict = {}
+    for b in buckets:
+        row = merged.setdefault(b["model"], {
+            "model": b["model"], "turns": 0, **{f: 0 for f in _TOKEN_FIELDS},
+            "cost_usd": None, "cost_estimated": False,
+        })
+        row["turns"] += b["turns"]
+        for f in _TOKEN_FIELDS:
+            row[f] += b[f]
+        c = cost_for(b["model"], b, pricing, b.get("speed"), bool(b.get("long_prompt")))
+        if c["usd"] is not None:
+            row["cost_usd"] = round((row["cost_usd"] or 0) + c["usd"], 6)
+        if c["estimated"] and any(b[f] for f in _TOKEN_FIELDS):
+            row["cost_estimated"] = True
+    return sorted(
+        merged.values(),
+        key=lambda r: sum(r[f] for f in _TOKEN_FIELDS if f != "cache_read_tokens"),
+        reverse=True,
+    )
 
 
 def rates_for_tier(tier: str, pricing: dict) -> Optional[dict]:

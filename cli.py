@@ -56,7 +56,7 @@ def cmd_today(args):
     init_db(db)
     s, e = _today_range()
     t = overview_totals(db, since=s, until=e)
-    print(f"{PRODUCT} — היום")
+    print(f"{PRODUCT} - היום")
     print(f"  שיחות: {t['sessions']}    פניות: {t['turns']}")
     print(f"  קלט:    {t['input_tokens']:>12,}    פלט: {t['output_tokens']:>12,}")
     print(f"  קריאת זיכרון: {t['cache_read_tokens']:>12,}    כתיבת זיכרון: {t['cache_create_5m_tokens']+t['cache_create_1h_tokens']:>12,}")
@@ -66,7 +66,7 @@ def cmd_stats(args):
     db = _db_path(args)
     init_db(db)
     t = overview_totals(db)
-    print(f"{PRODUCT} — מאז ומתמיד")
+    print(f"{PRODUCT} - מאז ומתמיד")
     print(f"  שיחות: {t['sessions']}    פניות: {t['turns']}")
     print(f"  קלט:    {t['input_tokens']:>12,}    פלט: {t['output_tokens']:>12,}")
 
@@ -87,6 +87,7 @@ def cmd_dashboard(args):
     db = _db_path(args)
     init_db(db)
     if not args.no_scan:
+        print(f"{PRODUCT}: סורק תמלולים. בהפעלה הראשונה זה עשוי לקחת כדקה...", flush=True)
         scan_dir(_projects(args), db)
     from token_dashboard.server import run
 
@@ -106,7 +107,7 @@ def main():
 
     p = argparse.ArgumentParser(
         prog="dvir-token-manager",
-        description=f"{PRODUCT} — לוח בקרה מקומי לשימוש בטוקנים של Claude Code",
+        description=f"{PRODUCT} - לוח בקרה מקומי לשימוש בטוקנים של Claude Code",
         parents=[common],
     )
     sub = p.add_subparsers(dest="cmd", required=True)

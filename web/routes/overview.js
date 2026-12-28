@@ -70,7 +70,7 @@ export default async function (root) {
 
     <div class="row cols-7">
       ${kpi('שיחות',           fmt.int(totals.sessions),       fmt.int(totals.sessions))}
-      ${kpi('סשנים',            fmt.int(totals.turns),          fmt.int(totals.turns))}
+      ${kpi('פניות',            fmt.int(totals.turns),          fmt.int(totals.turns))}
       ${kpi('קלט',              fmt.compact(totals.input_tokens),       fmt.int(totals.input_tokens) + ' טוקנים')}
       ${kpi('פלט',              fmt.compact(totals.output_tokens),      fmt.int(totals.output_tokens) + ' טוקנים')}
       ${kpi('קריאות מהזיכרון',    fmt.compact(totals.cache_read_tokens),  fmt.int(totals.cache_read_tokens) + ' טוקנים')}
@@ -80,6 +80,7 @@ export default async function (root) {
         <div class="value" title="${fmt.usd(totals.cost_usd)}">${fmt.usd(totals.cost_usd)}</div>
         <div class="sub">${rangeLabel}</div>
         ${planSubtitle()}
+        ${estimateNote(totals.estimated_models)}
       </div>
     </div>
 
@@ -87,11 +88,11 @@ export default async function (root) {
       <summary><h3 style="display:inline-block;margin:0">מה המספרים האלה אומרים?</h3><span class="muted" style="font-size:12px"> · לחץ להרחבה</span></summary>
       <dl>
         <dt>שיחה</dt><dd>הרצה אחת של Claude Code (מהפעלה ועד יציאה). כל שיחה היא קובץ <code>.jsonl</code> אחד.</dd>
-        <dt>סשן</dt><dd>הודעה אחת שלך אל Claude. כל סשן מפעיל תגובה (לעיתים עם קריאות לכלים בדרך).</dd>
-        <dt>טוקני קלט</dt><dd>הטקסט החדש שאת או תוצאות הכלים שלחתם אל Claude בסשן הזה. מחויב במחיר הקלט המלא.</dd>
+        <dt>פנייה</dt><dd>הודעה אחת שלך אל Claude. כל פנייה מפעילה תגובה (לעיתים עם קריאות לכלים בדרך).</dd>
+        <dt>טוקני קלט</dt><dd>הטקסט החדש שאת או תוצאות הכלים שלחתם אל Claude בפנייה הזו. מחויב במחיר הקלט המלא.</dd>
         <dt>טוקני פלט</dt><dd>הטקסט ש-Claude כתב בחזרה. מחויב בתעריף הגבוה ביותר ועל פי רוב הוא הסעיף הכבד בעלות.</dd>
-        <dt>קריאות מהזיכרון</dt><dd>טוקנים ש-Claude שלף מתוך זיכרון (CLAUDE.md, קבצים שכבר נקראו, השיחה עד כה). זולים פי 10 מקלט חדש. מספרים גבוהים כאן הם סימן לחיסכון טוב.</dd>
-        <dt>כתיבה לזיכרון</dt><dd>שמירת תוכן בזיכרון בפעם הראשונה. עלות חד-פעמית שמשתלמת בסשן הבא.</dd>
+        <dt>קריאות מהזיכרון</dt><dd>טוקנים ש-Claude שלף מתוך זיכרון (CLAUDE.md, קבצים שכבר נקראו, השיחה עד כה). זולים לפחות פי 10 מקלט חדש, ובמודלים החדשים אף יותר. מספרים גבוהים כאן הם סימן לחיסכון טוב.</dd>
+        <dt>כתיבה לזיכרון</dt><dd>שמירת תוכן בזיכרון בפעם הראשונה. עלות חד-פעמית שמשתלמת בפנייה הבאה.</dd>
         <dt>טוקנים מחויבים</dt><dd>קלט + פלט + כתיבה לזיכרון. קריאות מהזיכרון מחויבות בנפרד ובמחיר נמוך משמעותית.</dd>
       </dl>
     </details>
@@ -104,7 +105,7 @@ export default async function (root) {
       </div>
       <div class="card">
         <h3>קריאות יומיות מהזיכרון</h3>
-        <p class="muted" style="margin:-4px 0 10px;font-size:12px"><b>קריאות מהזיכרון</b> הן שימוש חוזר זול בתוכן ש-Claude כבר ראה (כמו CLAUDE.md). העלות שלהן נמוכה פי 10 מקלט רגיל, ולכן מספר גבוה כאן הוא סימן חיובי.</p>
+        <p class="muted" style="margin:-4px 0 10px;font-size:12px"><b>קריאות מהזיכרון</b> הן שימוש חוזר זול בתוכן ש-Claude כבר ראה (כמו CLAUDE.md). העלות שלהן נמוכה לפחות פי 10 מקלט רגיל, ולכן מספר גבוה כאן הוא סימן חיובי.</p>
         <div id="ch-daily-cache" style="height:380px"></div>
       </div>
     </div>
@@ -189,6 +190,12 @@ export default async function (root) {
     values: topTools.map(t => t.calls),
     color: '#F5A623',
   });
+}
+
+function estimateNote(models) {
+  if (!models || !models.length) return '';
+  const names = models.map(m => fmt.htmlSafe(fmt.modelShort(m))).join(', ');
+  return `<div class="sub" title="${names}">כולל הערכה: יש מודלים שאינם במחירון. <a href="#/settings">לטבלת התמחור</a></div>`;
 }
 
 function planSubtitle() {
