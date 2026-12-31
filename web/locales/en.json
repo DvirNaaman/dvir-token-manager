@@ -146,7 +146,7 @@
   "cli.description": "local dashboard for Claude Code token usage",
   "cli.help_db": "SQLite path (default ~/.claude/token-dashboard.db)",
   "cli.help_projects": "JSONL folder (default ~/.claude/projects)",
-  "cli.help_lang": "language: he or en (default follows the system)",
+  "cli.help_lang": "language: he or en (default: en)",
   "cli.help_scan": "Scan for new JSONL files",
   "cli.help_today": "Today's summary",
   "cli.help_stats": "All-time summary",

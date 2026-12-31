@@ -146,7 +146,7 @@
   "cli.description": "לוח בקרה מקומי לשימוש בטוקנים של Claude Code",
   "cli.help_db": "נתיב SQLite (ברירת מחדל ~/.claude/token-dashboard.db)",
   "cli.help_projects": "תיקיית JSONL (ברירת מחדל ~/.claude/projects)",
-  "cli.help_lang": "שפת הכלי: he או en (ברירת מחדל לפי שפת המערכת)",
+  "cli.help_lang": "שפת הכלי: he או en (ברירת מחדל: en)",
   "cli.help_scan": "סריקת קבצי JSONL חדשים",
   "cli.help_today": "סיכום של היום",
   "cli.help_stats": "סיכום מאז ומתמיד",

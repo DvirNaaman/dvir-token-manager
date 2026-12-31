@@ -77,19 +77,16 @@ class TranslateTests(unittest.TestCase):
             self.assertEqual(i18n.pick(raw), want, raw)
 
     def test_resolve_order(self):
-        with mock.patch.object(i18n, "detect_system", return_value="he"):
-            with mock.patch.dict(os.environ, {"TOKEN_MANAGER_LANG": "en"}):
-                self.assertEqual(i18n.resolve("he"), "he")
-                self.assertEqual(i18n.resolve(None), "en")
-            with mock.patch.dict(os.environ, {"TOKEN_MANAGER_LANG": "nope"}):
-                self.assertEqual(i18n.resolve(None), "he")
+        with mock.patch.dict(os.environ, {"TOKEN_MANAGER_LANG": "he"}):
+            self.assertEqual(i18n.resolve("en"), "en")
+            self.assertEqual(i18n.resolve(None), "he")
 
-    def test_posix_detection(self):
-        with mock.patch.object(i18n.sys, "platform", "linux"):
-            for env, want in (({"LANG": "he_IL.UTF-8"}, "he"), ({"LANG": "en_US.UTF-8"}, "en"), ({"LANG": "de_DE"}, "en"),
-                              ({"LC_ALL": "en_US", "LANG": "he_IL"}, "en"), ({}, "en")):
-                with mock.patch.dict(os.environ, env, clear=True):
-                    self.assertEqual(i18n.detect_system(), want, env)
+    def test_english_is_the_default_on_a_hebrew_system(self):
+        for env in ({"LANG": "he_IL.UTF-8"}, {"LANG": "he_IL.UTF-8", "TOKEN_MANAGER_LANG": "nope"}):
+            with mock.patch.dict(os.environ, env):
+                if "TOKEN_MANAGER_LANG" not in env:
+                    os.environ.pop("TOKEN_MANAGER_LANG", None)
+                self.assertEqual(i18n.resolve(None), "en")
 
 
 class TipLanguageTests(unittest.TestCase):

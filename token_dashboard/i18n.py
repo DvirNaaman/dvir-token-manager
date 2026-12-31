@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
@@ -18,7 +17,6 @@ LANGS = ("he", "en")
 DEFAULT = "en"
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
-_WINDOWS_HEBREW = 0x0D  # primary language id
 
 
 @lru_cache(maxsize=None)
@@ -39,27 +37,5 @@ def t(lang: str, key: str, **values) -> str:
     return _PLACEHOLDER.sub(lambda m: str(values.get(m.group(1), m.group(0))), text)
 
 
-def _windows_is_hebrew() -> bool:
-    import ctypes
-
-    kernel = ctypes.windll.kernel32
-    # Many Hebrew users run Windows in English with an Israeli region, so
-    # either one counts.
-    return any((get() & 0x3FF) == _WINDOWS_HEBREW
-               for get in (kernel.GetUserDefaultUILanguage, kernel.GetUserDefaultLCID))
-
-
-def detect_system() -> str:
-    if sys.platform == "win32":
-        try:
-            return "he" if _windows_is_hebrew() else DEFAULT
-        except Exception:
-            return DEFAULT
-    for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        if os.environ.get(name):
-            return pick(os.environ[name]) or DEFAULT
-    return DEFAULT
-
-
 def resolve(explicit: Optional[str] = None) -> str:
-    return pick(explicit) or pick(os.environ.get("TOKEN_MANAGER_LANG")) or detect_system()
+    return pick(explicit) or pick(os.environ.get("TOKEN_MANAGER_LANG")) or DEFAULT

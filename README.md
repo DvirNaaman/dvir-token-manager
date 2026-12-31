@@ -23,9 +23,9 @@ A local dashboard for analyzing Claude Code token usage. It reads the JSONL tran
 
 ## Language
 
-Click the flag in the top bar to switch between English and Hebrew. The layout, charts and tips switch with it, and your choice is remembered. On the first visit the dashboard follows your browser language.
+Click the flag in the top bar to switch between English and Hebrew. The layout, charts and tips switch with it, and your choice is remembered. The dashboard opens in English until you switch.
 
-The terminal commands follow your system language. To choose one, add `--lang en` or `--lang he`, or set `TOKEN_MANAGER_LANG`.
+The terminal commands are in English too. For Hebrew, add `--lang he` or set `TOKEN_MANAGER_LANG=he`.
 
 Want another language? Every string is in one file, `web/locales/en.json`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -73,7 +73,7 @@ Any command accepts `--db PATH`, `--projects-dir PATH` and `--lang en|he`, writt
 | `PORT` | `8080` | Server listen port |
 | `CLAUDE_PROJECTS_DIR` | `~/.claude/projects` | Source of JSONL files |
 | `TOKEN_DASHBOARD_DB` | `~/.claude/token-dashboard.db` | Location of the local SQLite database |
-| `TOKEN_MANAGER_LANG` | system language | Language of the terminal commands, `en` or `he` |
+| `TOKEN_MANAGER_LANG` | `en` | Language of the terminal commands, `en` or `he` |
 
 ## Privacy blur shortcut
 
@@ -136,7 +136,7 @@ Costs are what the same usage would cost on the API. They do not include the 1.1
 
 **מנהל הטוקנים** מראה לאן הולכים הטוקנים והכסף שלכם ב-Claude Code. הכלי רץ כולו על המחשב שלכם ולא שולח שום מידע החוצה.
 
-הממשק זמין בעברית ובאנגלית. לחיצה על הדגל בסרגל העליון מחליפה את השפה ואת כיוון הדף, והבחירה נשמרת.
+הכלי נפתח באנגלית. לחיצה על דגל ישראל בסרגל העליון מעבירה את כל הממשק לעברית, והבחירה נשמרת.
 
 כדי להתחיל צריך Python 3.9 ומעלה. מריצים את שלוש הפקודות שבסעיף [Running](#running), ולוח הבקרה נפתח בדפדפן.
 

@@ -12,7 +12,7 @@ Adapted from a permissively-licensed upstream codebase. The UI, language, and br
 
 Working codebase. 110 Python unit tests (`python -m unittest discover tests`). Seven UI tabs wired up: סקירה כללית, פרומפטים, שיחות, פרויקטים, מיומנויות, טיפים לחיסכון, הגדרות. Runs on Windows, macOS, and Linux.
 
-Last full review and refresh pass: **2026-12-31** (1.2.0, bilingual). See `CHANGELOG.md`.
+Last full review and refresh pass: **2026-12-31** (1.2.1, bilingual). See `CHANGELOG.md`.
 
 ## Invariants worth knowing before editing
 
@@ -38,6 +38,7 @@ Last full review and refresh pass: **2026-12-31** (1.2.0, bilingual). See `CHANG
 - **Stdlib only.** No `pip install`. If a feature truly needs a third-party library, raise it before adding.
 - **RTL-first CSS.** Use logical properties (`margin-inline-start`, `border-block-end`, `text-align: start`) - not physical (`margin-left`, `border-bottom`, `text-align: left`).
 - **No visible text in code.** Every string is a key in `web/locales/{he,en}.json`, read by both `web/i18n.js` and `token_dashboard/i18n.py`. Call `t()` at render time, never at module load, or the toggle leaves stale text. `tests/test_i18n.py` enforces parity and scans the code for Hebrew.
+- **English is the default everywhere.** Do not detect the browser or system language. Only a saved choice, `?lang=`, `--lang` or `TOKEN_MANAGER_LANG` changes it.
 - **Layout direction comes from `dir` on `<html>`**, set by `web/i18n.js`. Do not set `direction` on `body`.
 - **SQLite parameter binding always.** Any f-string in a SQL statement must interpolate only internal, caller-controlled values. User-reachable values go through `?`.
 - **Brand tokens centralised** at the top of `web/style.css` (`:root` block). Re-use `var(--c-*)` rather than hardcoding hex.

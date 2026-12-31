@@ -2,7 +2,7 @@
 // Strings live in /web/locales/<code>.json. The Python side reads the same files.
 
 const RTL = { he: true, en: false };
-const DEFAULT = 'en';
+const DEFAULT = 'en'; // always the first language shown, whatever the browser language is
 const STORE = 'td.lang';
 
 const tables = {};
@@ -16,12 +16,6 @@ const supported = tag => {
 
 const saved = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
 const save = code => { try { localStorage.setItem(STORE, code); } catch {} };
-
-// Many Hebrew speakers run the browser in English with Hebrew second in the list,
-// so Hebrew anywhere in the list wins.
-function fromBrowser() {
-  return (navigator.languages || [navigator.language]).some(l => supported(l) === 'he') ? 'he' : DEFAULT;
-}
 
 function apply() {
   document.documentElement.lang = current;
@@ -41,7 +35,7 @@ export async function initLang() {
   await Promise.all(Object.keys(RTL).map(async code => {
     tables[code] = await (await fetch(`/web/locales/${code}.json`)).json();
   }));
-  current = asked || supported(saved()) || fromBrowser();
+  current = asked || supported(saved()) || DEFAULT;
   apply();
 }
 

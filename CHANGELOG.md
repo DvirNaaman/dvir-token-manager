@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 - 2026-12-31
+
+### Changed
+- **English is always the default**, in the dashboard and in the terminal, whatever the browser or system language is. The flag switches to Hebrew and the choice is remembered. For Hebrew in the terminal, use `--lang he` or `TOKEN_MANAGER_LANG=he`.
+
+### Fixed
+- `stats` and `today` print 0 instead of None on an empty database.
+
 ## 1.2.0 - 2026-12-31
 
 ### Added
