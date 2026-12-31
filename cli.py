@@ -8,6 +8,7 @@ import webbrowser
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from token_dashboard import i18n
 from token_dashboard.db import init_db, default_db_path, overview_totals
 from token_dashboard.scanner import scan_dir
 from token_dashboard.tips import all_tips
@@ -20,9 +21,6 @@ if sys.platform == "win32":
         sys.stderr.reconfigure(encoding="utf-8")
     except Exception:
         pass
-
-
-PRODUCT = "מנהל הטוקנים"
 
 
 def _db_path(args) -> str:
@@ -44,11 +42,20 @@ def _today_range():
     return start, end
 
 
+def _say(args, key, **values) -> str:
+    return i18n.t(args.language, key, **values)
+
+
+def _summary(args, t: dict) -> None:
+    print(f"  {_say(args, 'term.sessions')}: {t['sessions']}    {_say(args, 'term.turns')}: {t['turns']}")
+    print(f"  {_say(args, 'term.input')}: {t['input_tokens']:>12,}    {_say(args, 'term.output')}: {t['output_tokens']:>12,}")
+
+
 def cmd_scan(args):
     db = _db_path(args)
     init_db(db)
     n = scan_dir(_projects(args), db)
-    print(f"{PRODUCT}: נסרקו {n['files']} קבצים, {n['messages']} הודעות, {n['tools']} קריאות לכלים")
+    print(f"{_say(args, 'app.title')}: {_say(args, 'cli.scanned', **n)}")
 
 
 def cmd_today(args):
@@ -56,27 +63,25 @@ def cmd_today(args):
     init_db(db)
     s, e = _today_range()
     t = overview_totals(db, since=s, until=e)
-    print(f"{PRODUCT} - היום")
-    print(f"  שיחות: {t['sessions']}    פניות: {t['turns']}")
-    print(f"  קלט:    {t['input_tokens']:>12,}    פלט: {t['output_tokens']:>12,}")
-    print(f"  קריאת זיכרון: {t['cache_read_tokens']:>12,}    כתיבת זיכרון: {t['cache_create_5m_tokens']+t['cache_create_1h_tokens']:>12,}")
+    print(f"{_say(args, 'app.title')} - {_say(args, 'cli.today')}")
+    _summary(args, t)
+    writes = t["cache_create_5m_tokens"] + t["cache_create_1h_tokens"]
+    print(f"  {_say(args, 'cli.cache_read')}: {t['cache_read_tokens']:>12,}    {_say(args, 'cli.cache_write')}: {writes:>12,}")
 
 
 def cmd_stats(args):
     db = _db_path(args)
     init_db(db)
-    t = overview_totals(db)
-    print(f"{PRODUCT} - מאז ומתמיד")
-    print(f"  שיחות: {t['sessions']}    פניות: {t['turns']}")
-    print(f"  קלט:    {t['input_tokens']:>12,}    פלט: {t['output_tokens']:>12,}")
+    print(f"{_say(args, 'app.title')} - {_say(args, 'cli.all_time')}")
+    _summary(args, overview_totals(db))
 
 
 def cmd_tips(args):
     db = _db_path(args)
     init_db(db)
-    tips = all_tips(db)
+    tips = all_tips(db, lang=args.language)
     if not tips:
-        print(f"{PRODUCT}: אין הצעות פעילות")
+        print(f"{_say(args, 'app.title')}: {_say(args, 'cli.no_tips')}")
         return
     for tip in tips:
         print(f"[{tip['category']}] {tip['title']}")
@@ -87,7 +92,7 @@ def cmd_dashboard(args):
     db = _db_path(args)
     init_db(db)
     if not args.no_scan:
-        print(f"{PRODUCT}: סורק תמלולים. בהפעלה הראשונה זה עשוי לקחת כדקה...", flush=True)
+        print(f"{_say(args, 'app.title')}: {_say(args, 'cli.scanning')}", flush=True)
         scan_dir(_projects(args), db)
     from token_dashboard.server import run
 
@@ -95,31 +100,48 @@ def cmd_dashboard(args):
     port = int(os.environ.get("PORT", "8080"))
     url = f"http://{host}:{port}/"
     if not args.no_open:
-        webbrowser.open(url)
-    print(f"{PRODUCT} מאזין בכתובת {url}")
+        # The dashboard remembers its own language. Only an explicit --lang overrides it.
+        webbrowser.open(f"{url}?lang={args.lang}" if args.lang else url)
+    print(f"{_say(args, 'app.title')}: {_say(args, 'cli.listening', url=url)}", flush=True)
     run(host, port, db, _projects(args))
 
 
+def _explicit_lang(argv):
+    """Read --lang ahead of the real parser, whose help text already needs it."""
+    pre = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    pre.add_argument("--lang", nargs="?")
+    return i18n.pick(pre.parse_known_args(argv)[0].lang)
+
+
 def main():
+    explicit = _explicit_lang(sys.argv[1:])
+    lang = i18n.resolve(explicit)
+
+    def say(key):
+        return i18n.t(lang, key)
+
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--db", help="נתיב SQLite (ברירת מחדל ~/.claude/token-dashboard.db)")
-    common.add_argument("--projects-dir", help="תיקיית JSONL (ברירת מחדל ~/.claude/projects)")
+    common.add_argument("--db", help=say("cli.help_db"))
+    common.add_argument("--projects-dir", help=say("cli.help_projects"))
+    common.add_argument("--lang", choices=i18n.LANGS, help=say("cli.help_lang"))
 
     p = argparse.ArgumentParser(
         prog="dvir-token-manager",
-        description=f"{PRODUCT} - לוח בקרה מקומי לשימוש בטוקנים של Claude Code",
+        description=f"{say('app.title')} - {say('cli.description')}",
         parents=[common],
     )
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("scan",  parents=[common], help="סריקת קבצי JSONL חדשים").set_defaults(func=cmd_scan)
-    sub.add_parser("today", parents=[common], help="סיכום של היום").set_defaults(func=cmd_today)
-    sub.add_parser("stats", parents=[common], help="סיכום מאז ומתמיד").set_defaults(func=cmd_stats)
-    sub.add_parser("tips",  parents=[common], help="הצגת טיפים לחיסכון").set_defaults(func=cmd_tips)
-    d = sub.add_parser("dashboard", parents=[common], help="הפעלת לוח הבקרה ב-127.0.0.1:8080")
-    d.add_argument("--no-scan", action="store_true", help="דילוג על סריקה לפני הפעלה")
-    d.add_argument("--no-open", action="store_true", help="לא לפתוח דפדפן אוטומטית")
+    sub.add_parser("scan",  parents=[common], help=say("cli.help_scan")).set_defaults(func=cmd_scan)
+    sub.add_parser("today", parents=[common], help=say("cli.help_today")).set_defaults(func=cmd_today)
+    sub.add_parser("stats", parents=[common], help=say("cli.help_stats")).set_defaults(func=cmd_stats)
+    sub.add_parser("tips",  parents=[common], help=say("cli.help_tips")).set_defaults(func=cmd_tips)
+    d = sub.add_parser("dashboard", parents=[common], help=say("cli.help_dashboard"))
+    d.add_argument("--no-scan", action="store_true", help=say("cli.help_no_scan"))
+    d.add_argument("--no-open", action="store_true", help=say("cli.help_no_open"))
     d.set_defaults(func=cmd_dashboard)
     args = p.parse_args()
+    # A subcommand resets options given before it, so carry both values over.
+    args.lang, args.language = explicit, lang
     args.func(args)
 
 

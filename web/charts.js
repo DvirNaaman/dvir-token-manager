@@ -1,5 +1,7 @@
 // charts.js - themed ECharts wrappers (Meridian Authority light palette, RTL-aware)
 
+import { isRtl, t } from '/web/i18n.js';
+
 const PALETTE = ['#1A2B4A', '#F5A623', '#3FB68B', '#5BCEDA', '#C4841A', '#7D8AA3', '#C73237'];
 
 const FONT = 'Heebo, system-ui, sans-serif';
@@ -42,16 +44,16 @@ const TOOLTIP = {
   padding: [8, 12],
 };
 
-// Hebrew labels render right-to-left, so we anchor the legend at the right edge,
-// then add generous itemGap + a formatter that pads the label with a space so the
+// The legend sits on the side the text starts from: right in Hebrew, left in English.
+// We add generous itemGap + a formatter that pads the label with a space so the
 // next item's color swatch never kisses the previous label's letters.
-const LEGEND = {
+const legend = () => ({
   textStyle: { color: C_TEXT_SOFT, fontFamily: FONT, fontSize: 12 },
-  top: 10, right: 16, icon: 'roundRect',
+  top: 10, ...(isRtl() ? { right: 16 } : { left: 16 }), icon: 'roundRect',
   itemWidth: 10, itemHeight: 10, padding: [4, 10],
   itemGap: 24,
   formatter: name => '  ' + name,
-};
+});
 
 // Pick a rotation that fits the number of categories.
 // Many categories => steeper rotation; few => keep horizontal so labels stay readable.
@@ -61,7 +63,7 @@ function rotationFor(n) {
   return 0;
 }
 
-// Force LTR on the chart container. The page is dir="rtl" (Hebrew UI), but
+// Force LTR on the chart container. The page is dir="rtl" in Hebrew, but
 // ECharts computes legend / axis / label positions in pixel space assuming LTR;
 // inheriting RTL from the parent causes swatches to overlap labels and Y-axis
 // numbers to clip. We keep the Hebrew text content - only the layout box is LTR.
@@ -77,7 +79,7 @@ export function lineChart(el, { x, series }) {
   c.setOption({
     ...BASE,
     tooltip: TOOLTIP,
-    legend: LEGEND,
+    legend: legend(),
     xAxis: { ...X_AXIS, type: 'category', data: x, boundaryGap: false },
     yAxis: { ...Y_AXIS, type: 'value' },
     series: series.map(s => ({
@@ -114,9 +116,9 @@ export function stackedBarChart(el, { categories, series, formatter }) {
     tooltip: {
       ...TOOLTIP,
       axisPointer: { type: 'shadow' },
-      valueFormatter: formatter || (v => Number(v).toLocaleString()),
+      valueFormatter: formatter || (v => Number(v).toLocaleString('en-US')),
     },
-    legend: LEGEND,
+    legend: legend(),
     xAxis: {
       ...X_AXIS, type: 'category', data: categories,
       axisLabel: { ...X_AXIS.axisLabel, interval: categories.length > 20 ? 'auto' : 0, rotate: rotationFor(categories.length) },
@@ -142,9 +144,9 @@ export function groupedBarChart(el, { categories, series, formatter }) {
     tooltip: {
       ...TOOLTIP,
       axisPointer: { type: 'shadow' },
-      valueFormatter: formatter || (v => Number(v).toLocaleString()),
+      valueFormatter: formatter || (v => Number(v).toLocaleString('en-US')),
     },
-    legend: LEGEND,
+    legend: legend(),
     xAxis: {
       ...X_AXIS, type: 'category', data: categories,
       axisLabel: { ...X_AXIS.axisLabel, interval: 0, rotate: rotationFor(categories.length) },
@@ -170,7 +172,7 @@ export function donutChart(el, data) {
       trigger: 'item',
       backgroundColor: C_NAVY_DEEP, borderColor: C_NAVY_DEEP, borderWidth: 1,
       textStyle: { color: '#F7F8FA', fontFamily: FONT },
-      formatter: p => `${p.name}<br/><b>${Number(p.value).toLocaleString()}</b> טוקנים (${p.percent.toFixed(1)}%)`,
+      formatter: p => `${p.name}<br/>${t('term.n_tokens', { n: `<b>${Number(p.value).toLocaleString('en-US')}</b>` })} (${p.percent.toFixed(1)}%)`,
     },
     legend: {
       textStyle: { color: C_TEXT_SOFT, fontFamily: FONT, fontSize: 11 },

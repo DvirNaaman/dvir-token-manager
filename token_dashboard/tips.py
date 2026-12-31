@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from .db import connect
+from .i18n import DEFAULT, t
 from .pricing import load_pricing, rates_for_tier
 
 PRICING_JSON = Path(__file__).resolve().parent.parent / "pricing.json"
@@ -43,7 +44,22 @@ def dismiss_tip(db_path, key: str) -> None:
         c.commit()
 
 
-def cache_discipline_tips(db_path, today_iso: Optional[str] = None) -> List[dict]:
+TIP_TEXT = {
+    "cache": ("tip.cache.title", "tip.cache.body"),
+    "repeat_file": ("tip.repeat_file.title", "tip.repeat_file.body"),
+    "repeat_bash": ("tip.repeat_bash.title", "tip.repeat_bash.body"),
+    "right_size": ("tip.right_size.title", "tip.right_size.body"),
+    "tool_bloat": ("tip.tool_bloat.title", "tip.tool_bloat.body"),
+    "subagent": ("tip.subagent.title", "tip.subagent.body"),
+}
+
+
+def _text(lang: str, name: str, **values) -> dict:
+    title, body = TIP_TEXT[name]
+    return {"title": t(lang, title, **values), "body": t(lang, body, **values)}
+
+
+def cache_discipline_tips(db_path, today_iso: Optional[str] = None, lang: str = DEFAULT) -> List[dict]:
     today_iso = today_iso or _now_iso()
     since = _iso_days_ago(today_iso, 7)
     sql = """
@@ -67,14 +83,13 @@ def cache_discipline_tips(db_path, today_iso: Optional[str] = None) -> List[dict
                 out.append({
                     "key": key,
                     "category": "cache",
-                    "title": f"שיעור פגיעות בזיכרון נמוך בפרויקט {row['project_slug']}",
-                    "body": f"שיעור הפגיעות בזיכרון עומד על {hit*100:.0f}% ב-7 הימים האחרונים. שיחות שמאתחלות את ההקשר תכופות בונים את הזיכרון מחדש בכל פעם. כדאי לשמור על שיחות ארוכות יותר או למעט באיפוסי הקשר.",
+                    **_text(lang, "cache", project=row["project_slug"], rate=f"{hit * 100:.0f}"),
                     "scope": row["project_slug"],
                 })
     return out
 
 
-def repeated_target_tips(db_path, today_iso: Optional[str] = None) -> List[dict]:
+def repeated_target_tips(db_path, today_iso: Optional[str] = None, lang: str = DEFAULT) -> List[dict]:
     today_iso = today_iso or _now_iso()
     since = _iso_days_ago(today_iso, 7)
     out = []
@@ -91,8 +106,7 @@ def repeated_target_tips(db_path, today_iso: Optional[str] = None) -> List[dict]
                 continue
             out.append({
                 "key": key, "category": "repeat-file",
-                "title": f"הקובץ {row['target']} נקרא {row['n']} פעמים",
-                "body": f"הקובץ נפתח {row['n']} פעמים על פני {row['sessions']} שיחות ב-7 הימים האחרונים. סיכום הקובץ ב-CLAUDE.md או קריאה אחת לשיחה ימנעו את הקריאות החוזרות.",
+                **_text(lang, "repeat_file", target=row["target"], n=row["n"], sessions=row["sessions"]),
                 "scope": row["target"],
             })
         for row in c.execute("""
@@ -107,14 +121,14 @@ def repeated_target_tips(db_path, today_iso: Optional[str] = None) -> List[dict]
                 continue
             out.append({
                 "key": key, "category": "repeat-bash",
-                "title": f"הפקודה `{row['target']}` רצה {row['n']} פעמים",
-                "body": f"פקודת bash זו רצה {row['n']} פעמים ב-7 הימים האחרונים. כדאי לשקול דגל watch או alias בשל.",
+                **_text(lang, "repeat_bash", target=row["target"], n=row["n"]),
                 "scope": row["target"],
             })
     return out
 
 
-def right_size_tips(db_path, today_iso: Optional[str] = None, pricing: Optional[dict] = None) -> List[dict]:
+def right_size_tips(db_path, today_iso: Optional[str] = None, pricing: Optional[dict] = None,
+                    lang: str = DEFAULT) -> List[dict]:
     today_iso = today_iso or _now_iso()
     since = _iso_days_ago(today_iso, 7)
     sql = """
@@ -150,13 +164,13 @@ def right_size_tips(db_path, today_iso: Optional[str] = None, pricing: Optional[
         return []
     return [{
         "key": key, "category": "right-size",
-        "title": f"{row['n']} תגובות קצרות של Opus היו יכולות לרוץ ב-Sonnet",
-        "body": f"תגובות Opus עם פחות מ-500 טוקני פלט עלו כ-${api_opus:.2f} ב-7 הימים האחרונים. ב-Sonnet הם היו עולים כ-${api_sonnet:.2f} (חיסכון פוטנציאלי כ-${savings:.2f}).",
+        **_text(lang, "right_size", n=row["n"], opus=f"{api_opus:.2f}",
+                sonnet=f"{api_sonnet:.2f}", savings=f"{savings:.2f}"),
         "scope": "opus-short-turns-7d",
     }]
 
 
-def outlier_tips(db_path, today_iso: Optional[str] = None) -> List[dict]:
+def outlier_tips(db_path, today_iso: Optional[str] = None, lang: str = DEFAULT) -> List[dict]:
     today_iso = today_iso or _now_iso()
     since = _iso_days_ago(today_iso, 7)
     out = []
@@ -171,8 +185,7 @@ def outlier_tips(db_path, today_iso: Optional[str] = None) -> List[dict]:
             if not _is_dismissed(db_path, key):
                 out.append({
                     "key": key, "category": "tool-bloat",
-                    "title": f"{big['n']} תוצאות כלי מעל 50 אלף טוקנים השבוע",
-                    "body": f"הגודל הממוצע הוא {int(big['avg_t']):,} טוקנים. כדאי לצנרר פלט ארוך של Bash ל-head/tail ולבקש קריאות קובץ ממוקדות יותר.",
+                    **_text(lang, "tool_bloat", n=big["n"], avg=f"{int(big['avg_t']):,}"),
                     "scope": "result-50k+",
                 })
         for row in c.execute("""
@@ -189,17 +202,18 @@ def outlier_tips(db_path, today_iso: Optional[str] = None) -> List[dict]:
                     continue
                 out.append({
                     "key": key, "category": "subagent-outlier",
-                    "title": f"לסאב-אגנט {row['agent_id']} יש חריגות עלות",
-                    "body": f"ההפעלה הגדולה ביותר השתמשה ב-{int(row['max_t']):,} טוקנים מול ממוצע של {int(row['mean_t']):,}. שווה לבדוק מה הן עשו אחרת.",
+                    **_text(lang, "subagent", agent=row["agent_id"],
+                            max=f"{int(row['max_t']):,}", mean=f"{int(row['mean_t']):,}"),
                     "scope": row["agent_id"],
                 })
     return out
 
 
-def all_tips(db_path, today_iso: Optional[str] = None, pricing: Optional[dict] = None) -> List[dict]:
+def all_tips(db_path, today_iso: Optional[str] = None, pricing: Optional[dict] = None,
+              lang: str = DEFAULT) -> List[dict]:
     return [
-        *cache_discipline_tips(db_path, today_iso),
-        *repeated_target_tips(db_path, today_iso),
-        *right_size_tips(db_path, today_iso, pricing),
-        *outlier_tips(db_path, today_iso),
+        *cache_discipline_tips(db_path, today_iso, lang),
+        *repeated_target_tips(db_path, today_iso, lang),
+        *right_size_tips(db_path, today_iso, pricing, lang),
+        *outlier_tips(db_path, today_iso, lang),
     ]

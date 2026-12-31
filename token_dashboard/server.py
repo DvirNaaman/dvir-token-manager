@@ -15,6 +15,7 @@ from .db import (
     tool_token_breakdown, recent_sessions, session_turns,
     daily_token_breakdown, model_buckets, skill_breakdown,
 )
+from .i18n import DEFAULT, pick
 from .pricing import (
     load_pricing, cost_for, costs_by_model, long_prompt_threshold, get_plan, set_plan,
 )
@@ -193,7 +194,8 @@ def build_handler(db_path: str, projects_dir: str):
                 sid = path.rsplit("/", 1)[1]
                 return _send_json(self, session_turns(db_path, sid))
             if path == "/api/tips":
-                return _send_json(self, all_tips(db_path, pricing=pricing))
+                lang = pick(qs.get("lang", [None])[0]) or DEFAULT
+                return _send_json(self, all_tips(db_path, pricing=pricing, lang=lang))
             if path == "/api/plan":
                 return _send_json(self, {"plan": get_plan(db_path), "pricing": pricing})
             if path == "/api/scan":

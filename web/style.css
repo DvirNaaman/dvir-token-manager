@@ -47,8 +47,6 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-body { direction: rtl; }
-
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-2); text-decoration: underline; }
 
@@ -93,6 +91,16 @@ header.topbar {
   color: rgba(255, 255, 255, 0.78); font-size: 12px; font-family: var(--mono);
 }
 .topbar .pill.gold { color: var(--c-gold); border-color: rgba(245, 166, 35, 0.4); background: rgba(245, 166, 35, 0.08); }
+
+.lang-toggle {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  padding: 4px 10px; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF; font-size: 12.5px; font-weight: 700; line-height: 1.6;
+}
+.lang-toggle:hover { background: rgba(255, 255, 255, 0.14); border-color: var(--c-gold); }
+.lang-toggle:focus-visible { outline: 2px solid var(--c-gold); outline-offset: 2px; }
+.lang-toggle img { display: block; border-radius: 2px; box-shadow: 0 0 0 1px rgba(26, 43, 74, 0.25); }
+.modal .lang-toggle { background: var(--panel-2); border-color: var(--border); color: var(--text); }
 
 /* main */
 main#app { padding: 26px 22px; max-width: 1400px; margin-inline: auto; }
@@ -161,6 +169,7 @@ td.num, th.num {
   font-variant-numeric: tabular-nums;
 }
 td.mono { font-family: var(--mono); color: var(--muted); direction: ltr; text-align: end; }
+html[dir="ltr"] td.mono { text-align: start; }
 
 /* badges */
 .badge {
@@ -252,10 +261,12 @@ hr.divider { border: 0; border-block-start: 1px solid var(--border); margin: 16p
 }
 .glossary summary::-webkit-details-marker { display: none; }
 .glossary summary::before {
-  content: "\25C2"; color: var(--c-gold); font-size: 11px;
+  content: "\25B8"; color: var(--c-gold); font-size: 11px;
   transition: transform 120ms;
 }
-.glossary[open] summary::before { transform: rotate(-90deg); }
+.glossary[open] summary::before { transform: rotate(90deg); }
+html[dir="rtl"] .glossary summary::before { content: "\25C2"; }
+html[dir="rtl"] .glossary[open] summary::before { transform: rotate(-90deg); }
 .glossary dl {
   margin: 14px 0 0; display: grid;
   grid-template-columns: 180px 1fr; gap: 10px 20px;

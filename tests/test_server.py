@@ -44,7 +44,6 @@ class ServerTests(unittest.TestCase):
 
     def test_index_html(self):
         body = self._get("/")
-        # New product is "מנהל הטוקנים" - check the unique brand id "DN" appears
         self.assertIn(b"DN", body)
 
     def test_overview_json(self):
@@ -71,6 +70,21 @@ class ServerTests(unittest.TestCase):
         body = json.loads(self._get("/api/projects"))
         self.assertIsInstance(body, list)
         self.assertEqual(body[0]["project_slug"], "p")
+
+    def test_tips_language_param(self):
+        with connect(self.db) as c:
+            for _ in range(15):
+                c.execute("INSERT INTO tool_calls (message_uuid, session_id, project_slug, tool_name, target, timestamp, is_error)"
+                          " VALUES ('a','s','p','Read','a.py','2999-01-01T00:00:00Z',0)")
+            c.commit()
+        title = lambda q: json.loads(self._get("/api/tips" + q))[0]["title"]
+        self.assertIn("הקובץ", title("?lang=he"))
+        for q in ("", "?lang=en", "?lang=xx", "?lang="):
+            self.assertIn("read 15 times", title(q))
+
+    def test_locale_files_are_served(self):
+        for code in ("he", "en"):
+            self.assertIn("nav.sessions", json.loads(self._get(f"/web/locales/{code}.json")))
 
     def test_plan_json(self):
         body = json.loads(self._get("/api/plan"))

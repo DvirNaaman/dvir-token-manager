@@ -1,22 +1,25 @@
 import { api, fmt } from '/web/app.js';
+import { getLang, t } from '/web/i18n.js';
 
 export default async function (root) {
-  const tips = await api('/api/tips');
+  const lang = getLang();
+  const tips = await api('/api/tips?lang=' + lang);
+  if (lang !== getLang()) return; // switched while loading: the newer render owns the page
   root.innerHTML = `
     <div class="card">
-      <h2>טיפים לחיסכון</h2>
+      <h2>${t('nav.tips')}</h2>
       ${tips.length === 0
-        ? '<p class="muted">אין הצעות פעילות כרגע. מנהל הטוקנים מזהה דפוסים מדי שבוע, נסו שוב לאחר פעילות נוספת.</p>'
-        : `<p class="muted" style="margin:-8px 0 14px">זיהוי דפוסים מבוסס חוקים על שבעת הימים האחרונים. טיפים שנדחו חוזרים להופיע לאחר 14 יום.</p>`}
-      ${tips.map(t => `
+        ? `<p class="muted">${t('tips.empty')}</p>`
+        : `<p class="muted" style="margin:-8px 0 14px">${t('tips.text')}</p>`}
+      ${tips.map(tip => `
         <div class="tip">
           <div class="tip-head">
-            <span class="badge">${fmt.htmlSafe(t.category)}</span>
-            <strong>${fmt.htmlSafe(t.title)}</strong>
+            <span class="badge">${fmt.htmlSafe(tip.category)}</span>
+            <strong>${fmt.htmlSafe(tip.title)}</strong>
             <span class="spacer"></span>
-            <button class="ghost" data-key="${fmt.htmlSafe(t.key)}">דחה</button>
+            <button class="ghost" data-key="${fmt.htmlSafe(tip.key)}">${t('tips.dismiss')}</button>
           </div>
-          <p class="tip-body">${fmt.htmlSafe(t.body)}</p>
+          <p class="tip-body">${fmt.htmlSafe(tip.body)}</p>
         </div>`).join('')}
     </div>`;
   root.querySelectorAll('button[data-key]').forEach(b => {

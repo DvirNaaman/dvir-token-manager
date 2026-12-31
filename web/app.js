@@ -1,11 +1,13 @@
 // app.js - router, state, fetch helpers
 
+import { initLang, langButton, t, toggleLang } from '/web/i18n.js';
+
 export const $  = (sel, root=document) => root.querySelector(sel);
 export const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
 
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 export const fmt = {
-  int:   n => (n ?? 0).toLocaleString(),
+  int:   n => (n ?? 0).toLocaleString('en-US'),
   compact: n => COMPACT.format(n ?? 0),
   usd:   n => n == null ? '-' : '$' + Number(n).toFixed(2),
   usd4:  n => n == null ? '-' : '$' + Number(n).toFixed(4),
@@ -33,13 +35,13 @@ export async function api(path, opts) {
 export const state = { plan: 'api', pricing: null };
 
 const ROUTES = {
-  '/overview': { loader: () => import('/web/routes/overview.js'), label: 'סקירה כללית' },
-  '/prompts':  { loader: () => import('/web/routes/prompts.js'),  label: 'פרומפטים' },
-  '/sessions': { loader: () => import('/web/routes/sessions.js'), label: 'שיחות' },
-  '/projects': { loader: () => import('/web/routes/projects.js'), label: 'פרויקטים' },
-  '/skills':   { loader: () => import('/web/routes/skills.js'),   label: 'סקילים' },
-  '/tips':     { loader: () => import('/web/routes/tips.js'),     label: 'טיפים לחיסכון' },
-  '/settings': { loader: () => import('/web/routes/settings.js'), label: 'הגדרות' },
+  '/overview': { loader: () => import('/web/routes/overview.js'), label: 'nav.overview' },
+  '/prompts':  { loader: () => import('/web/routes/prompts.js'),  label: 'nav.prompts' },
+  '/sessions': { loader: () => import('/web/routes/sessions.js'), label: 'nav.sessions' },
+  '/projects': { loader: () => import('/web/routes/projects.js'), label: 'nav.projects' },
+  '/skills':   { loader: () => import('/web/routes/skills.js'),   label: 'nav.skills' },
+  '/tips':     { loader: () => import('/web/routes/tips.js'),     label: 'nav.tips' },
+  '/settings': { loader: () => import('/web/routes/settings.js'), label: 'nav.settings' },
 };
 
 function buildTopbar() {
@@ -49,17 +51,24 @@ function buildTopbar() {
     <a href="#/overview" class="brand" style="text-decoration:none">
       <img src="/web/assets/brand/logo-dn.png" alt="DN">
       <div class="stack">
-        <span>מנהל הטוקנים</span>
-        <span class="sub">ניתוח שימוש בקלוד קוד</span>
+        <span>${t('app.title')}</span>
+        <span class="sub">${t('app.subtitle')}</span>
       </div>
     </a>
     <nav>
-      ${Object.entries(ROUTES).map(([p, r]) => `<a href="#${p}" data-route="${p}">${r.label}</a>`).join('')}
+      ${Object.entries(ROUTES).map(([p, r]) => `<a href="#${p}" data-route="${p}">${t(r.label)}</a>`).join('')}
     </nav>
     <div class="spacer"></div>
-    <span class="pill gold" id="plan-pill">api</span>
-    <span class="pill muted" title="הקיצור Ctrl+B מפעיל ומבטל טשטוש של תכנים רגישים">טשטוש פרטיות (Ctrl+B)</span>
+    <span class="pill gold" id="plan-pill">${fmt.htmlSafe(state.plan)}</span>
+    <span class="pill muted" title="${t('privacy.title')}">${t('privacy.label')}</span>
+    ${langButton()}
   `;
+  $('[data-lang-toggle]', wrap).addEventListener('click', () => {
+    toggleLang();
+    buildTopbar();
+    render();
+  });
+  $('header.topbar')?.remove();
   document.body.prepend(wrap);
 }
 
@@ -79,7 +88,7 @@ async function render() {
   try {
     await mod.default($('#app'));
   } catch (e) {
-    $('#app').innerHTML = `<div class="card"><h2>שגיאה</h2><pre>${fmt.htmlSafe(String(e.stack || e))}</pre></div>`;
+    $('#app').innerHTML = `<div class="card"><h2>${t('app.error')}</h2><pre>${fmt.htmlSafe(String(e.stack || e))}</pre></div>`;
   }
 }
 
@@ -88,20 +97,32 @@ async function firstRun() {
   const plans = Object.entries(state.pricing.plans);
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
-  overlay.innerHTML = `
+  const draw = selected => {
+    overlay.innerHTML = `
     <div class="modal">
-      <h2>ברוך הבא, בואו נבחר את התוכנית שלך</h2>
-      <p>הבחירה קובעת כיצד יוצגו עלויות בלוח. ניתן לשנות מאוחר יותר בהגדרות.</p>
+      <h2>${t('first.title')}</h2>
+      <p>${t('first.text')}</p>
       <select id="firstplan" style="width:100%">
-        ${plans.map(([k,v]) => `<option value="${k}">${v.label}${v.monthly ? ` · $${v.monthly} בחודש` : ''}</option>`).join('')}
+        ${plans.map(([k,v]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${v.label}${v.monthly ? ` · ${t('plan.monthly', { price: v.monthly })}` : ''}</option>`).join('')}
       </select>
       <div class="actions">
+        ${langButton()}
         <div class="spacer"></div>
-        <button class="primary" id="firstsave">המשך</button>
+        <button class="primary" id="firstsave">${t('first.continue')}</button>
       </div>
     </div>`;
+  };
+  draw(state.plan);
   document.body.appendChild(overlay);
-  await new Promise(res => $('#firstsave', overlay).addEventListener('click', async () => {
+  await new Promise(res => overlay.addEventListener('click', async e => {
+    if (e.target.closest('[data-lang-toggle]')) {
+      const chosen = $('#firstplan', overlay).value;
+      toggleLang();
+      buildTopbar();
+      draw(chosen);
+      return;
+    }
+    if (!e.target.closest('#firstsave')) return;
     const plan = $('#firstplan', overlay).value;
     await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan }) });
     localStorage.setItem('td.plan-set', '1');
@@ -112,6 +133,7 @@ async function firstRun() {
 }
 
 async function boot() {
+  await initLang();
   buildTopbar();
   const planResp = await api('/api/plan');
   state.plan = planResp.plan;

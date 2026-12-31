@@ -31,24 +31,28 @@ class CliTests(unittest.TestCase):
             encoding="utf-8", errors="replace",
         )
 
-    def test_scan_then_today(self):
-        r1 = self._run("scan", "--projects-dir", self.proj)
-        self.assertEqual(r1.returncode, 0, r1.stderr)
-        self.assertIn("נסרקו", r1.stdout)
-        r2 = self._run("today")
-        self.assertEqual(r2.returncode, 0, r2.stderr)
-        self.assertIn("היום", r2.stdout)
+    def test_hebrew_output(self):
+        for cmd, text in (("scan", "נסרקו"), ("today", "היום"), ("stats", "מאז ומתמיד"), ("tips", "אין הצעות")):
+            r = self._run(cmd, "--projects-dir", self.proj, "--lang", "he")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(text, r.stdout)
 
-    def test_stats(self):
-        self._run("scan", "--projects-dir", self.proj)
-        r = self._run("stats")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("מאז ומתמיד", r.stdout)
+    def test_english_output(self):
+        for cmd, text in (("scan", "scanned 1 files"), ("today", "today"), ("stats", "all time"), ("tips", "no active tips")):
+            r = self._run(cmd, "--projects-dir", self.proj, "--lang", "en")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(text, r.stdout)
+            self.assertNotRegex(r.stdout, "[\u0590-\u05ff]")
 
-    def test_tips_runs_without_data(self):
-        r = self._run("tips")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("אין הצעות", r.stdout)
+    def test_language_option_works_before_the_command(self):
+        for lang, text in (("he", "מאז ומתמיד"), ("en", "all time")):
+            r = self._run("--lang", lang, "stats")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(text, r.stdout)
+
+    def test_help_follows_the_language(self):
+        self.assertIn("Start the dashboard", self._run("--lang", "en", "--help").stdout)
+        self.assertIn("הפעלת לוח הבקרה", self._run("--lang", "he", "--help").stdout)
 
 
 if __name__ == "__main__":
