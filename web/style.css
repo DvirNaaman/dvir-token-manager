@@ -102,6 +102,15 @@ header.topbar {
 .lang-toggle img { display: block; border-radius: 2px; box-shadow: 0 0 0 1px rgba(26, 43, 74, 0.25); }
 .modal .lang-toggle { background: var(--panel-2); border-color: var(--border); color: var(--text); }
 
+@media (max-width: 1000px) {
+  header.topbar { flex-wrap: wrap; gap: 10px 14px; }
+  .topbar nav { order: 1; flex-basis: 100%; margin-inline-start: 0; }
+}
+@media (max-width: 720px) {
+  header.topbar { padding: 10px 14px; }
+  .topbar .pill.muted { display: none; } /* a keyboard shortcut, no use on a phone */
+}
+
 /* main */
 main#app { padding: 26px 22px; max-width: 1400px; margin-inline: auto; }
 

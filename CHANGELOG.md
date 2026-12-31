@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0 - 2026-12-31
+
+### Added
+- **English interface.** A flag in the top bar, and in the first-run dialog, switches between English and Hebrew. Layout direction, charts and tips switch with it, and the choice is remembered. The first visit follows the browser language.
+- **English terminal output.** It follows the system language. `--lang en|he` or `TOKEN_MANAGER_LANG` sets it explicitly.
+- All strings live in `web/locales/`, one file per language.
+
+### Fixed
+- The top bar no longer runs off the screen in narrow windows.
+- A burst of requests from the browser could be refused on Windows, leaving a chart or an icon missing.
+- The README asked for Python 3.8. The tool needs 3.9.
+
+### Upgrading
+Hebrew browsers and Hebrew systems keep Hebrew. Nothing changes in the data.
+
 ## 1.1.0 - 2026-12-28
 
 Costs and counts change after this update. The new numbers are the correct ones.

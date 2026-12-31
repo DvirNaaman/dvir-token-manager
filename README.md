@@ -1,10 +1,33 @@
 # Token Manager | DN
 
+**See where your Claude Code tokens and money go. Local, private, no install. In English and Hebrew.**
+
+[עברית](#עברית) · [Tool page](https://dvirnaaman.co.il/dvir-lab/dvir-token-manager/) · [Changelog](CHANGELOG.md)
+
 A local dashboard for analyzing Claude Code token usage. It reads the JSONL transcripts Claude Code stores under `~/.claude/projects/` and turns them into cost views, conversation history, top-spend prompt analysis, tool-usage heatmaps, cache analytics, cross-project comparisons, and skill usage breakdowns.
 
-![Overview - KPIs, estimated cost, cache writes and reads](docs/images/dashboard-overview.png)
+![Overview: sessions, tokens, cache and estimated cost over the last 30 days](docs/images/overview-en.png)
 
-![Skills - top skills by invocations](docs/images/dashboard-skills.png)
+![Savings tips based on the last seven days](docs/images/tips-en.png)
+
+*Screenshots show generated demo data.*
+
+## What you get
+
+- **Overview:** sessions, prompts, tokens and estimated cost for the last 7, 30 or 90 days, or all time.
+- **Prompts:** which prompts used the most tokens, and what each one triggered.
+- **Sessions and projects:** every session record by record, and projects side by side.
+- **Skills:** which skills run most, and how much context each one loads.
+- **Savings tips:** files read again and again, a low cache hit rate, short answers that did not need Opus.
+- **Current prices:** Opus, Sonnet, Haiku and Fable, including fast mode and long prompts.
+
+## Language
+
+Click the flag in the top bar to switch between English and Hebrew. The layout, charts and tips switch with it, and your choice is remembered. On the first visit the dashboard follows your browser language.
+
+The terminal commands follow your system language. To choose one, add `--lang en` or `--lang he`, or set `TOKEN_MANAGER_LANG`.
+
+Want another language? Every string is in one file, `web/locales/en.json`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Fully private
 
@@ -14,7 +37,7 @@ For independent verification, see `PRIVACY_AUDIT.md` in the project directory.
 
 ## Requirements
 
-- Python 3.8 or newer
+- Python 3.9 or newer
 - Claude Code installed with at least one existing conversation under `~/.claude/projects/`
 - A modern browser (Chrome, Edge, Firefox)
 - No `pip install` required. The tool uses the Python standard library only.
@@ -40,7 +63,7 @@ python cli.py stats     # all-time summary in the terminal
 python cli.py tips      # savings tips based on usage patterns
 ```
 
-Any command accepts `--db PATH` and `--projects-dir PATH` to override defaults.
+Any command accepts `--db PATH`, `--projects-dir PATH` and `--lang en|he`, written after the command name.
 
 ## Environment variables
 
@@ -50,6 +73,7 @@ Any command accepts `--db PATH` and `--projects-dir PATH` to override defaults.
 | `PORT` | `8080` | Server listen port |
 | `CLAUDE_PROJECTS_DIR` | `~/.claude/projects` | Source of JSONL files |
 | `TOKEN_DASHBOARD_DB` | `~/.claude/token-dashboard.db` | Location of the local SQLite database |
+| `TOKEN_MANAGER_LANG` | system language | Language of the terminal commands, `en` or `he` |
 
 ## Privacy blur shortcut
 
@@ -76,7 +100,7 @@ The output should be empty aside from the local URL built in `cli.py`, comments 
 ## Credits and license
 
 - **Original engine:** [Nate Herk](https://github.com/nateherkai) - author of the original JSONL analyzer and dashboard code, released under the MIT license.
-- **Hebrew/RTL adaptation, UI, and branding:** [Dvir Naaman](https://github.com/DvirNaaman) - full UI rewrite, translation, Meridian palette, local Heebo font, tips engine, and iconography.
+- **This version:** [Dvir Naaman](https://github.com/DvirNaaman) - full UI rewrite, English and Hebrew interface, current pricing including fast mode and long prompts, corrected token and tool counts, tips engine, and design.
 
 The project as a whole is distributed under the MIT license (see the `LICENSE` file). You're welcome to use, modify, and distribute it - just preserve both copyright lines in the license file.
 
@@ -92,11 +116,11 @@ The project as a whole is distributed under the MIT license (see the `LICENSE` f
 - Windows (PowerShell): `$env:PORT=8090; python cli.py dashboard`
 - Windows (CMD): `set PORT=8090 && python cli.py dashboard`
 
-## What's new in 1.1.0
+## What's new in 1.2.0
 
-- Current list prices for Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable 5.2 and the models before them, including fast mode and Haiku 5.5's long-prompt rate.
-- Complete tool-call and prompt data for the transcript format Claude Code writes today.
-- A much faster first scan.
+- The whole tool in English and Hebrew: dashboard, charts, tips and terminal.
+- One click on the flag switches the language and the layout direction.
+- The top bar fits narrow windows and phones.
 
 Full list: [CHANGELOG.md](CHANGELOG.md).
 
@@ -105,3 +129,19 @@ Full list: [CHANGELOG.md](CHANGELOG.md).
 Rates live in `pricing.json`, together with the date they were last checked against Anthropic's list prices. The tool never goes online, so new prices arrive with a new version, or you can edit the file and restart. A model missing from the file is priced by its family (Opus, Sonnet, Haiku, Fable), and the overview marks the total as including an estimate.
 
 Costs are what the same usage would cost on the API. They do not include the 1.1x surcharge for US-only inference.
+
+## עברית
+
+<div dir="rtl">
+
+**מנהל הטוקנים** מראה לאן הולכים הטוקנים והכסף שלכם ב-Claude Code. הכלי רץ כולו על המחשב שלכם ולא שולח שום מידע החוצה.
+
+הממשק זמין בעברית ובאנגלית. לחיצה על הדגל בסרגל העליון מחליפה את השפה ואת כיוון הדף, והבחירה נשמרת.
+
+כדי להתחיל צריך Python 3.9 ומעלה. מריצים את שלוש הפקודות שבסעיף [Running](#running), ולוח הבקרה נפתח בדפדפן.
+
+הסבר מלא בעברית: [דף הכלי באתר](https://dvirnaaman.co.il/dvir-lab/dvir-token-manager/)
+
+![סקירה כללית בעברית](docs/images/overview-he.png)
+
+</div>

@@ -4,15 +4,15 @@ Guidance for Claude Code when working in this repository.
 
 ## Project overview
 
-**Dvir Token Manager** ("מנהל הטוקנים | DN") - a Hebrew/RTL local dashboard for tracking Claude Code token usage, costs, and session history. Reads the JSONL transcripts Claude Code writes to `~/.claude/projects/` and turns them into per-prompt cost analytics, tool/file heatmaps, subagent attribution, cache analytics, project comparisons, and a rule-based tips engine.
+**Dvir Token Manager** ("מנהל הטוקנים | DN") - a bilingual (Hebrew/English) local dashboard for tracking Claude Code token usage, costs, and session history. Reads the JSONL transcripts Claude Code writes to `~/.claude/projects/` and turns them into per-prompt cost analytics, tool/file heatmaps, subagent attribution, cache analytics, project comparisons, and a rule-based tips engine.
 
 Adapted from a permissively-licensed upstream codebase. The UI, language, and brand are fully owned by Dvir Naaman; the underlying engine is MIT (see `LICENSE`).
 
 ## Status
 
-Working codebase. 93 Python unit tests (`python -m unittest discover tests`). Seven UI tabs wired up: סקירה כללית, פרומפטים, שיחות, פרויקטים, מיומנויות, טיפים לחיסכון, הגדרות. Runs on Windows, macOS, and Linux.
+Working codebase. 109 Python unit tests (`python -m unittest discover tests`). Seven UI tabs wired up: סקירה כללית, פרומפטים, שיחות, פרויקטים, מיומנויות, טיפים לחיסכון, הגדרות. Runs on Windows, macOS, and Linux.
 
-Last full review and refresh pass: **2026-12-28** (1.1.0). See `CHANGELOG.md`.
+Last full review and refresh pass: **2026-12-31** (1.2.0, bilingual). See `CHANGELOG.md`.
 
 ## Invariants worth knowing before editing
 
@@ -37,13 +37,14 @@ Last full review and refresh pass: **2026-12-28** (1.1.0). See `CHANGELOG.md`.
 - **Fully local.** Zero outbound calls. ECharts vendored, Heebo self-hosted, no Google Fonts CDN at runtime, no analytics.
 - **Stdlib only.** No `pip install`. If a feature truly needs a third-party library, raise it before adding.
 - **RTL-first CSS.** Use logical properties (`margin-inline-start`, `border-block-end`, `text-align: start`) - not physical (`margin-left`, `border-bottom`, `text-align: left`).
-- **Hebrew UI strings are inline in JS/HTML.** No i18n indirection - this is a single-language tool.
+- **No visible text in code.** Every string is a key in `web/locales/{he,en}.json`, read by both `web/i18n.js` and `token_dashboard/i18n.py`. Call `t()` at render time, never at module load, or the toggle leaves stale text. `tests/test_i18n.py` enforces parity and scans the code for Hebrew.
+- **Layout direction comes from `dir` on `<html>`**, set by `web/i18n.js`. Do not set `direction` on `body`.
 - **SQLite parameter binding always.** Any f-string in a SQL statement must interpolate only internal, caller-controlled values. User-reachable values go through `?`.
 - **Brand tokens centralised** at the top of `web/style.css` (`:root` block). Re-use `var(--c-*)` rather than hardcoding hex.
 
 ## Customizing
 
-Env vars: `PORT` (default 8080), `HOST` (default 127.0.0.1), `CLAUDE_PROJECTS_DIR`, `TOKEN_DASHBOARD_DB`. Pricing lives in `pricing.json`. See README.md.
+Env vars: `TOKEN_MANAGER_LANG` (`en`/`he`), `PORT` (default 8080), `HOST` (default 127.0.0.1), `CLAUDE_PROJECTS_DIR`, `TOKEN_DASHBOARD_DB`. Pricing lives in `pricing.json`. See README.md.
 
 ## Verifying changes
 

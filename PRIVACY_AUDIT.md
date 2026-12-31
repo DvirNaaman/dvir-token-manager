@@ -1,6 +1,6 @@
 # Privacy Audit - Dvir Token Manager
 
-Date: 2026-04-29, re-checked 2026-12-28 for 1.1.0
+Date: 2026-04-29, re-checked 2026-12-31 for 1.2.0
 Method: static grep across the repo for outbound network indicators.
 
 ## Result: clean
@@ -39,6 +39,8 @@ None of these are loaded, fetched, or executed at runtime.
 - ECharts: vendored at `web/echarts.min.js` (no CDN load)
 - Heebo font: vendored at `web/assets/fonts/heebo-{hebrew,latin,latin-ext}.woff2` with local CSS at `web/assets/fonts/heebo.css` (no Google Fonts CDN load at runtime)
 - DN brand logo + favicon: vendored at `web/assets/brand/`
+- Language flags: local SVG files at `web/assets/flags/`. Their only URL is the SVG namespace, which is never fetched
+- Translations: local JSON files at `web/locales/`
 
 ## How to re-verify
 

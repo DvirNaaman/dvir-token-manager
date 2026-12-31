@@ -30,6 +30,12 @@ Open http://127.0.0.1:8080 in your browser. The server re-scans every 30 seconds
 
 Component layout: `cli.py` (entry points) → `token_dashboard/scanner.py` (JSONL → SQLite) → `token_dashboard/db.py` (query helpers) → `token_dashboard/server.py` (HTTP + SSE + `/api/*` routes) → `web/` (vanilla JS UI). See [`CLAUDE.md`](CLAUDE.md) for the short architecture overview. To add a new API route: add a handler branch in `token_dashboard/server.py`, put the SQL in a helper in `token_dashboard/db.py`, and add a test under `tests/`.
 
+## Adding or changing text
+
+Every visible string is in `web/locales/<code>.json`. The dashboard and the Python side read the same files. Use `t('some.key')` in JS and `t(lang, "some.key")` in Python, never text in the code. The tests fail when a key, a placeholder or an HTML tag differs between languages.
+
+To add a language: copy `web/locales/en.json` to `web/locales/<code>.json` and translate the values, then add the code to `LANGS` in `token_dashboard/i18n.py`, to `RTL` in `web/i18n.js`, and to the expected set in `tests/test_i18n.py`. The flag button switches between two languages today, so a third one also needs a small menu there. Open an issue first and we will help.
+
 ## Opening a pull request
 
 1. Fork the repo.

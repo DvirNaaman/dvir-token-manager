@@ -273,8 +273,14 @@ def _scan_loop(db_path: str, projects_dir: str, interval: float = 30.0):
         time.sleep(interval)
 
 
+class DashboardServer(http.server.ThreadingHTTPServer):
+    # The default backlog is 5. A browser opens more connections than that at
+    # once, and Windows refuses the extra ones, so a chart or an icon went missing.
+    request_queue_size = 128
+
+
 def run(host: str, port: int, db_path: str, projects_dir: str):
     threading.Thread(target=_scan_loop, args=(db_path, projects_dir), daemon=True).start()
     H = build_handler(db_path, projects_dir)
-    httpd = http.server.ThreadingHTTPServer((host, port), H)
+    httpd = DashboardServer((host, port), H)
     httpd.serve_forever()
