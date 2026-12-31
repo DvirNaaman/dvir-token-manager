@@ -47,7 +47,7 @@ def _say(args, key, **values) -> str:
 
 
 def _summary(args, t: dict) -> None:
-    print(f"  {_say(args, 'term.sessions')}: {t['sessions']}    {_say(args, 'term.turns')}: {t['turns']}")
+    print(f"  {_say(args, 'term.sessions')}: {t['sessions']}    {_say(args, 'term.turns')}: {t['turns'] or 0}")
     print(f"  {_say(args, 'term.input')}: {t['input_tokens']:>12,}    {_say(args, 'term.output')}: {t['output_tokens']:>12,}")
 
 

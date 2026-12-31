@@ -50,6 +50,10 @@ class CliTests(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn(text, r.stdout)
 
+    def test_empty_database_prints_zeros(self):
+        for cmd in ("stats", "today"):
+            self.assertNotIn("None", self._run(cmd, "--lang", "en").stdout)
+
     def test_help_follows_the_language(self):
         self.assertIn("Start the dashboard", self._run("--lang", "en", "--help").stdout)
         self.assertIn("הפעלת לוח הבקרה", self._run("--lang", "he", "--help").stdout)

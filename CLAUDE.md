@@ -10,7 +10,7 @@ Adapted from a permissively-licensed upstream codebase. The UI, language, and br
 
 ## Status
 
-Working codebase. 109 Python unit tests (`python -m unittest discover tests`). Seven UI tabs wired up: סקירה כללית, פרומפטים, שיחות, פרויקטים, מיומנויות, טיפים לחיסכון, הגדרות. Runs on Windows, macOS, and Linux.
+Working codebase. 110 Python unit tests (`python -m unittest discover tests`). Seven UI tabs wired up: סקירה כללית, פרומפטים, שיחות, פרויקטים, מיומנויות, טיפים לחיסכון, הגדרות. Runs on Windows, macOS, and Linux.
 
 Last full review and refresh pass: **2026-12-31** (1.2.0, bilingual). See `CHANGELOG.md`.
 
